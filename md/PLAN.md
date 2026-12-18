@@ -1,6 +1,6 @@
 # Implementation Plan: Cortana iPhone App — V1
 
-Status: Approved by the owner with the final adjustments below. T1 initial local verification and owner-confirmed physical installation/signing are complete; exact profile lifecycle details remain unrecorded; D1 began early but is access-blocked. T2 and T3 implementation/verification are complete. Owner approved the native visual design and physical-iPhone installation/testing. T4–T7 are complete; stopped at checkpoint C3 for owner review. Final signed simulator regression: 53/53 pass; Release build succeeds.
+Status: Approved by the owner with the final adjustments below. T1 initial local verification and owner-confirmed physical installation/signing are complete; exact profile lifecycle details remain unrecorded; D1 began early but is access-blocked. T2 and T3 implementation/verification are complete. Owner approved the native visual design and physical-iPhone installation/testing. T4–T7 are complete; the owner completed the physical-iPhone walkthrough and approved C3. Final signed simulator regression: 53/53 pass; Release build succeeds.
 
 Source: [approved specification](SPEC.md). This plan implements that scope without streaming, custom app locking, additional device support, or a new backup system. Formal VoiceOver testing and unrelated infrastructure/plugin requalification are not gates.
 
@@ -123,7 +123,7 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 - **Depends on:** T5–T6.
 - **Likely files:** `ios/Cortana/CredentialStore.swift`, `ios/Cortana/SettingsView.swift`, `ios/Cortana/CortanaApp.swift`, `ios/Cortana/ChatView.swift`, `ios/CortanaTests/CredentialTests.swift` (medium).
 
-**Checkpoint C3 — ready for owner review:** T4–T7 are complete. Signed simulator suite: 46 unit + 7 UI tests pass (53 total), no skips; signed Release build succeeds. Manual Release checks cover conversation management, appearance/text scaling and privacy lifecycle. Owner-confirmed T3 physical-device/signing evidence is recorded separately; no new C3 physical-device test or live integration is claimed. **Stop here.**
+**Checkpoint C3 — accepted by the owner:** T4–T7 are complete. The owner reports completing the physical-iPhone walkthrough and explicitly approves C3. This is owner-reported device evidence, separate from the agent-run signed simulator suite: 46 unit + 7 UI tests pass (53 total), no skips, and signed Release build succeeds. No exact device test count or additional OS/model details were supplied. See [C3 review](c3-review.md) and [development evidence](development.md). Acceptance covers the mock client checkpoint; it does not establish live integration readiness. **Do not begin T8.**
 
 ## Tasks: discovery and local server workstream
 
@@ -132,7 +132,7 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 - [ ] Perform specification Gate A using installed docs/help and narrowly scoped read-only inspection; identify applicable prior accepted infrastructure/plugin evidence.
 - **Acceptance:** document actual Cortana/session binding, policy provenance, completed-response/history/recovery capabilities and limits, service authority and relevant route constraints. No turns, sessions, synthetic writes, restarts or configuration changes. Mark unproven properties explicitly.
 - **Verify:** sanitized capability/evidence table with source/version and unresolved properties. Do not export tokens, config secrets or private transcripts; if safe read-only access is unavailable, report the blocker while client work continues.
-- **Status:** Started alongside T1; blocked before installed-interface inspection. SSH works, but the service-account inventory and sudo allowlist query require a password. Gate A remains unpassed; see `md/openclaw-discovery.md`. Mock work continues independently.
+- **Status:** Started alongside T1; installed-interface inspection remains outstanding after service-account sudo required a password. The owner will execute the [read-only discovery packet](d1-discovery-commands.md) manually on Lume and return sanitized results. No packet commands have been executed by the agent. Gate A remains unpassed; see [discovery evidence](openclaw-discovery.md).
 - **Depends on:** plan approval only; independent of T1–T7.
 - **Likely files:** `md/openclaw-discovery.md` (small).
 
@@ -270,4 +270,4 @@ A small evidence table in `md/acceptance.md` records result, source/version and 
 
 Initial local and remote access checks are recorded in `md/development.md` and `md/openclaw-discovery.md`. Installed OpenClaw interfaces remain uninspected. Runtime/transport, numerical limits, physical-device/signing values, history guarantees and deployment commands remain explicit discovery outputs, not established facts. Exact executable commands must be recorded as each real project/runtime is established, before its verification is claimed; placeholders above are not runnable instructions.
 
-Current action: wait at C3 for owner review. Do not begin T8, backend implementation, live integration or production actions. D1 remains access-blocked and Gate A/Gate B remain in force. T4–T7 are saved as incremental local commits; no GitHub push is authorized.
+Current action: record owner acceptance of C3, commit and push the completed checkpoint as explicitly requested, and prepare D1 commands for manual owner execution. Await sanitized discovery results. Do not begin T8, backend implementation, live integration or production actions. Gate A/Gate B remain in force. The checkpoint push authorization does not authorize deployment or further implementation.

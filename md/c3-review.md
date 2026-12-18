@@ -1,8 +1,8 @@
 # C3 review — T4–T7 complete
 
-Status: ready for owner review; stopped before T8. Final signed simulator regression: **53/53 tests pass (46 unit + 7 UI), no skips**. Final signed Release simulator build succeeds.
+Status: accepted by the owner after completing the physical-iPhone walkthrough; stopped before T8. Final signed simulator regression: **53/53 tests pass (46 unit + 7 UI), no skips**. Final signed Release simulator build succeeds.
 
-T3 physical-iPhone installation/testing, signing, agreement resolution and visual approval are owner-confirmed. T4–T7 remain mock-only; no production access or changes are part of this increment. Each task uses tests first and a local commit; no GitHub push.
+T3 physical-iPhone installation/testing, signing, agreement resolution and visual approval are owner-confirmed. T4–T7 remain mock-only; no production access or changes are part of this increment. Each task used tests first and a local commit. The owner now explicitly authorizes committing this acceptance record and pushing the completed checkpoint to GitHub.
 
 ## T4 — complete
 
@@ -13,7 +13,7 @@ T3 physical-iPhone installation/testing, signing, agreement resolution and visua
 - Only request UUID, opaque conversation ID and fixed owner/server scope are written to an atomic file with complete file protection. No drafts, replies, content hashes, logs or transcript database are persisted. A storage failure prevents dispatch.
 - Mock server state is in-process, not durable production storage. If the app process terminates, the fake server may reset; a retained marker then remains explicitly unresolved rather than triggering a fabricated reply or resubmission. Live durability remains a later gate.
 
-All result bundles are local under `/private/tmp/`; they are not committed. Tests use synthetic data. T4–T7 are now complete; stop at C3 for review.
+All result bundles are local under `/private/tmp/`; they are not committed. Tests use synthetic data. T4–T7 are complete and C3 is owner-accepted; do not begin T8.
 
 ## T5 — complete
 
@@ -47,7 +47,7 @@ All result bundles are local under `/private/tmp/`; they are not committed. Test
 
 ## Final C3 handoff
 
-Final full signed regression `cortana-c3-verified.xcresult`: **53 passed, 0 failed, 0 skipped**. The final signed Release build exits 0. T7 is saved in the local commit for this checkpoint. Remain stopped at C3; do not begin server/runtime/live-integration work. Owner-confirmed T3 physical installation/signing is accepted evidence; new C3 functionality was verified on the simulator, not misreported as a new physical-device test.
+Final full signed regression `cortana-c3-verified.xcresult`: **53 passed, 0 failed, 0 skipped**. The final signed Release build exits 0. T7 is saved in the local commit for this checkpoint. The owner subsequently reports completing the physical-iPhone walkthrough and explicitly approves C3. This acceptance is owner-provided evidence, separate from agent-run simulator verification; no device test count or new OS/model details were supplied. Do not begin T8 or server/runtime/live-integration work. Prepare D1 commands for manual owner execution and await sanitized results.
 
 ### Review artifacts and manual checks
 
@@ -63,4 +63,4 @@ The Release build excludes the Debug-only UI-test reset path. Signed simulator t
 
 ### Scope and remaining gates
 
-This is a **mock-only** client checkpoint. New server execution/transcript durability, secure OpenClaw agent/session binding, actual initialization/authorization and backup coverage remain unverified; D1 is still blocked. Saved credentials do not establish a live connection. Good Morning remains explicitly synthetic until the established live conversational request is verified. These limitations are already gated in the approved specification; C3 does not authorize backend/live/production work.
+This is a **mock-only** client checkpoint. New server execution/transcript durability, secure OpenClaw agent/session binding, actual initialization/authorization and backup coverage remain unverified; D1 awaits owner-run inspection results. Saved credentials do not establish a live connection. Good Morning remains explicitly synthetic until the established live conversational request is verified. These limitations are already gated in the approved specification; C3 does not authorize backend/live/production work.

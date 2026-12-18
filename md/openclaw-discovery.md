@@ -1,6 +1,6 @@
 # OpenClaw read-only discovery
 
-Task: D1. Status: started early alongside T1; blocked before installed interface inspection. Gate A has not passed. No live adapter implementation is authorized by this record.
+Task: D1. Status: started early alongside T1; installed interface inspection remains outstanding. After accepting C3, the owner requested a [manual read-only discovery packet](d1-discovery-commands.md) and will execute it on Lume and return sanitized results. Packet prepared, not executed by the agent. Gate A has not passed. No T8 or live adapter implementation is authorized by this record.
 
 ## Observations
 
@@ -33,6 +33,6 @@ No agent turns, sessions, synthetic writes, service actions, state/database acce
 
 ## Safe continuation
 
-Continue T2 and mock-based native development independently. Keep live adapter work blocked until installed interfaces and required authority/history guarantees are verified.
+T2–T7 mock-based native development is complete and C3 is owner-accepted after the physical-iPhone walkthrough. The current instruction authorizes discovery command preparation only; await the owner's sanitized results. Do not begin T8. Keep live adapter work blocked until installed interfaces and required authority/history guarantees are verified.
 
 Resume D1 when an existing authorized read-only route is available, or the owner provides sanitized installed documentation and narrowly scoped inspection results. Do not request a password, enable broad sudo, change production access policy or treat these failures as permission to bypass the service-account boundary. An alternative inspection mechanism must itself be authorized and preserve all read-only constraints.

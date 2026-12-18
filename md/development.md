@@ -51,7 +51,7 @@ During T1 no application tests ran, because no app/test target existed then. Lat
 
 ## Owner-confirmed physical-device verification
 
-The owner reports successful installation and testing on the physical iPhone, working signing, and resolution of the Apple Developer Program agreement issue. The owner also approved the native shell and visual design and authorized T4–T7 through checkpoint C3.
+The owner reports successful installation and testing on the physical iPhone, working signing, and resolution of the Apple Developer Program agreement issue. The owner also approved the native shell and visual design and authorized T4–T7 through checkpoint C3. After that work, the owner reports completing the physical-iPhone walkthrough and explicitly approves C3. This records acceptance of the mock client, not a live OpenClaw test.
 
 Evidence provenance: owner confirmation, not a new agent-run physical-device test. Preserve the existing project signing settings. Exact phone OS/model, profile expiry/renewal details and precise device test counts were not supplied; do not invent them or repeat setup that already succeeded. Earlier inventory observations below describe the earlier simulator-only checkpoint, not a current signing failure.
 
@@ -97,7 +97,7 @@ The result reader also needs outside-sandbox access here because it maintains a 
 
 ## Current build phase
 
-The owner approved the native shell/visual design and successful physical-device testing. T4–T7 are complete with mandatory tests first and incremental local commits. Final signed simulator suite: 53/53 pass, no skips; Release build succeeds. Stop at C3 for review; no production changes occurred. Later physical-device checks of newly added functionality remain separate from the accepted T3 installation evidence.
+The owner approved the native shell/visual design and successful physical-device testing. T4–T7 are complete with mandatory tests first and incremental local commits. Final signed simulator suite: 53/53 pass, no skips; Release build succeeds. C3 is now owner-accepted following the physical-iPhone walkthrough, separately from the earlier T3 installation evidence. No production changes occurred. The current instruction authorizes checkpoint documentation, commit/push and a manual D1 discovery packet; T8 remains unstarted.
 
 ## C3 signed simulator verification
 
@@ -121,4 +121,4 @@ UI automation passes `--ui-testing` to the Debug build only, selecting an isolat
 
 See [C3 review](c3-review.md) for RED/GREEN records, final results, review artifacts and remaining live-integration gates.
 
-Final C3 results: `/private/tmp/cortana-c3-verified.xcresult` reports 53 passed / 0 failed / 0 skipped. The final Release command above exits 0. Native appearance/text scaling, rename/archive/restore and privacy lifecycle were reviewed against synthetic Release data. Original simulator appearance/text size were restored. See `c3-review.md`; stop for owner approval before subsequent work.
+Final C3 results: `/private/tmp/cortana-c3-verified.xcresult` reports 53 passed / 0 failed / 0 skipped. The final Release command above exits 0. Native appearance/text scaling, rename/archive/restore and privacy lifecycle were reviewed against synthetic Release data. Original simulator appearance/text size were restored. See [C3 review](c3-review.md) for the subsequent owner-reported physical walkthrough and C3 acceptance. Await owner-run [D1 discovery results](d1-discovery-commands.md); do not begin T8.
