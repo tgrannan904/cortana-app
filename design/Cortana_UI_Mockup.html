@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortana — V1 UI Mockup</title>
+<style>html{color-scheme:light dark}body{margin:0;background:light-dark(#edf0f5,#070b13);min-height:100vh}.viz-dotted-background{min-height:100vh;align-items:center;background-image:radial-gradient(light-dark(#c9d1dc,#26364b) 1px, transparent 1px);background-size:18px 18px}</style>
+</head>
+<body>
+<!-- Visual reference only: simulated data and in-memory interactions, no network or production services. Build the actual app in native SwiftUI following the approved specification. -->
+<div id="cortana-preview" class="viz-dotted-background">
+  <style>
+    #cortana-preview {color-scheme:light dark; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif; padding:20px 8px; display:flex; justify-content:center}
+    #cortana-preview * {box-sizing:border-box}
+    #cortana-preview .phone {--bg:light-dark(#f8f9fc,#0b111e);--panel:light-dark(#fff,#111b2b);--ink:light-dark(#182331,#e9f1f9);--sub:light-dark(#687785,#9eafc1);--line:light-dark(#e1e7ed,#253449);--accent:light-dark(#087f94,#69e4f2);--soft:light-dark(#e6f5f8,#152e40);width:100%;max-width:400px;border:1px solid light-dark(#d0d6de,#28364b);border-radius:35px;background:var(--bg);color:var(--ink);overflow:hidden;box-shadow:0 18px 48px #0002;position:relative;min-height:660px;display:flex;flex-direction:column}
+    #cortana-preview button,#cortana-preview input {font:inherit;color:inherit}
+    #cortana-preview button {border:0;background:none;min-height:44px;cursor:pointer}
+    #cortana-preview .status {display:flex;align-items:center;justify-content:space-between;padding:15px 23px 8px;font-size:12px;font-weight:600}
+    #cortana-preview .status span:last-child {display:flex;gap:5px;align-items:center}
+    #cortana-preview .status i,#cortana-preview .status svg{width:14px;height:14px}
+    #cortana-preview .header {display:flex;align-items:center;gap:11px;padding:9px 17px 15px;border-bottom:1px solid var(--line)}
+    #cortana-preview .orb {width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 28%,#77e4ef,#17697f 57%,#17384d);color:white;box-shadow:inset 0 0 0 5px #ffffff19;position:relative}
+    #cortana-preview .orb:after{content:"";position:absolute;inset:8px;border:1px solid #ffffff8a;border-radius:50%}
+    #cortana-preview .orb svg{width:20px;height:20px}
+    #cortana-preview .name{font-size:18px;font-weight:650;letter-spacing:-.5px}
+    #cortana-preview .sub{font-size:12px;color:var(--sub);line-height:1.45}
+    #cortana-preview .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#27bc85;margin-right:5px}
+    #cortana-preview .icon-button{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;color:var(--accent);border-radius:13px;background:var(--soft)}
+    #cortana-preview .icon-button svg{width:20px}
+    #cortana-preview .screen{flex:1;min-height:460px;padding:20px 17px 16px}
+    #cortana-preview .screen[hidden]{display:none}
+    #cortana-preview .day{text-align:center;font-size:11px;font-weight:600;letter-spacing:.1px;color:var(--sub);margin-bottom:20px}
+    #cortana-preview .exchange{display:flex;flex-direction:column;gap:17px}
+    #cortana-preview .bubble{padding:12px 15px;border-radius:18px;line-height:1.46;font-size:14px;max-width:89%;overflow-wrap:anywhere}
+    #cortana-preview .user{align-self:flex-end;background:light-dark(#0b7689,#176f83);color:#fff;border-bottom-right-radius:5px}
+    #cortana-preview .assistant{align-self:stretch;background:var(--panel);border:1px solid var(--line);max-width:100%;border-bottom-left-radius:5px}
+    #cortana-preview .sender{display:flex;gap:6px;align-items:center;font-size:11px;font-weight:650;letter-spacing:.5px;color:var(--accent);margin-bottom:10px}
+    #cortana-preview .reply-title{font-size:17px;font-weight:650;letter-spacing:-.35px;margin-bottom:6px}
+    #cortana-preview .event{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:11px 0;border-bottom:1px solid var(--line);align-items:start}
+    #cortana-preview .event:last-of-type{border:0}
+    #cortana-preview .event time{color:var(--accent);font-variant-numeric:tabular-nums;font-size:12px;font-weight:600}
+    #cortana-preview .event strong{font-weight:600}
+    #cortana-preview .note{margin-top:10px;border-left:2px solid #d59c52;padding:6px 0 6px 10px;color:var(--sub);font-size:12px;line-height:1.5}
+    #cortana-preview .message-tools{display:flex;align-items:center;justify-content:space-between;margin-top:5px;color:var(--sub);font-size:11px}
+    #cortana-preview .compose{padding:8px 14px 13px}
+    #cortana-preview .quick{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-size:12px;padding:0 12px;background:var(--soft);border-radius:16px;min-height:36px;margin-bottom:9px}
+    #cortana-preview .quick svg{width:15px;height:15px}
+    #cortana-preview .input{display:flex;background:var(--panel);border:1px solid var(--line);padding:5px;align-items:center;border-radius:20px;gap:4px}
+    #cortana-preview .input input{border:0;background:transparent;min-width:0;width:100%;padding:10px 9px;font-size:16px;outline-offset:-2px}
+    #cortana-preview .input button{height:40px;min-height:40px;width:40px;flex:0 0 40px;border-radius:15px;background:light-dark(#087e92,#73ddea);color:light-dark(white,#09232b);display:grid;place-items:center}
+    #cortana-preview .tabbar {border-top:1px solid var(--line);background:var(--panel);display:flex;padding:5px 13px 12px;gap:6px}
+    #cortana-preview .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--sub);font-size:10px;font-weight:550;padding:7px 0}
+    #cortana-preview .tabbar button[aria-pressed="true"]{color:var(--accent)}
+    #cortana-preview .tabbar svg{width:21px;height:21px}
+    #cortana-preview .homebar{height:4px;width:105px;border-radius:8px;background:var(--ink);opacity:.8;margin:0 auto 7px}
+    #cortana-preview h2{margin:0 0 5px;font-size:27px;letter-spacing:-1px}
+    #cortana-preview .list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+    #cortana-preview .solid{background:var(--accent);color:light-dark(white,#09232b);padding:0 13px;border-radius:12px;font-size:13px;font-weight:600}
+    #cortana-preview .seg{display:flex;gap:3px;padding:3px;background:var(--soft);border-radius:12px;margin:6px 0 17px}
+    #cortana-preview .seg button{flex:1;font-size:13px;color:var(--sub);min-height:36px;border-radius:9px}
+    #cortana-preview .seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px #0001}
+    #cortana-preview .convo{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+    #cortana-preview .convo>button:first-child{flex:1;min-width:0;text-align:left;padding:7px 0}
+    #cortana-preview .convo b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #cortana-preview .small-action{color:var(--accent);padding:0 8px;font-size:12px;min-height:44px}
+    #cortana-preview .group{margin-top:24px}
+    #cortana-preview .group h3{color:var(--sub);font-size:11px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;margin:0 0 9px}
+    #cortana-preview .setting{padding:14px 12px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;line-height:1.4}
+    #cortana-preview .setting:first-of-type{border-radius:13px 13px 0 0}
+    #cortana-preview .setting:last-child{border-radius:0 0 13px 13px;border:0}
+    #cortana-preview .setting span:last-child{text-align:right;color:var(--sub);max-width:56%;overflow-wrap:anywhere}
+    #cortana-preview .settings-note{padding:10px 1px;color:var(--sub);font-size:12px;line-height:1.5}
+    #cortana-preview .empty{border:1px dashed var(--line);border-radius:16px;padding:24px 14px;color:var(--sub);text-align:center;font-size:14px}
+    #cortana-preview .rename{display:flex;gap:6px;padding:12px 0}
+    #cortana-preview .rename input{min-width:0;flex:1;background:var(--panel);border:1px solid var(--line);padding:8px;border-radius:9px;font-size:16px}
+    #cortana-preview .hidden{display:none!important}
+    #cortana-preview .fineprint{font-size:11px;color:var(--sub);text-align:center;padding:0 12px 8px}
+  </style>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h2M8 20v-5M13 20V9M18 20V4"/></svg><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4"/><rect x="5" y="9" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span></div>
+    <div class="header">
+      <div class="orb"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 9-9 9-9-9Z"/></svg></div>
+      <div><div class="name">Cortana</div><div class="sub"><span class="dot"></span>Private connection · Demo</div></div>
+      <button class="icon-button" data-action="new" aria-label="New conversation"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 3l4 4-9 9-5 1 1-5Z"/></svg></button>
+    </div>
+    <section class="screen" data-screen="chat">
+      <div class="day" id="cortana-date">TODAY</div>
+      <div class="exchange" id="cortana-messages" aria-live="polite">
+        <div class="bubble user">What does my afternoon look like?</div>
+        <div class="bubble assistant">
+          <div class="sender">CORTANA · 9:41 AM</div>
+          <div class="reply-title">A fairly open afternoon.</div>
+          <div>Here's what's on your calendar:</div>
+          <div class="event"><time>2:00 PM</time><div><strong>Project check-in</strong><div class="sub">Work · 30 min</div></div></div>
+          <div class="event"><time>4:30 PM</time><div><strong>Family appointment</strong><div class="sub">Family · 1 hour</div></div></div>
+          <div class="note">Allow travel time before your family appointment. Your work calendar snapshot may not reflect recent changes.</div>
+        </div>
+        <div class="message-tools"><span>Sample conversation</span></div>
+      </div>
+    </section>
+    <section class="screen" data-screen="history" hidden>
+      <div class="list-head"><div><h2>Conversations</h2><div class="sub">Stored on Lume</div></div><button class="solid" data-action="new">New chat</button></div>
+      <div class="seg"><button data-filter="active" aria-pressed="true">Active</button><button data-filter="archived" aria-pressed="false">Archived</button></div>
+      <div id="cortana-list"></div>
+      <form class="rename hidden" id="cortana-rename"><input aria-label="Conversation name" maxlength="80" required/><button class="solid">Save</button></form>
+    </section>
+    <section class="screen" data-screen="settings" hidden>
+      <h2>Settings</h2><div class="sub">Your private assistant</div>
+      <div class="group"><h3>Connection</h3>
+        <div class="setting"><span>Server</span><span>Lume · HTTPS</span></div>
+        <div class="setting"><span>Tailscale</span><span>Demo connection</span></div>
+        <div class="setting"><span>Credential storage</span><span>iOS Keychain</span></div>
+        <div class="settings-note">The prototype does not connect to your server or store a credential.</div>
+      </div>
+      <div class="group"><h3>Preferences</h3>
+        <div class="setting"><span>Appearance</span><span>System</span></div>
+        <div class="setting"><span>History storage</span><span>Lume only</span></div>
+        <div class="setting"><span>Briefing delivery</span><span>Discord</span></div>
+      </div>
+      <div class="group"><h3>About</h3><div class="setting"><span>Cortana</span><span>V1 preview</span></div></div>
+    </section>
+    <div class="compose" id="cortana-compose">
+      <button class="quick" data-action="morning"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg> Good Morning</button>
+      <form class="input" id="cortana-send"><input placeholder="Message Cortana" aria-label="Message Cortana" maxlength="500" autocomplete="off"/><button aria-label="Send message"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></form>
+    </div>
+    <div class="fineprint">Interactive preview · sample data only</div>
+    <nav class="tabbar" aria-label="Cortana navigation">
+      <button data-tab="chat" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a9 9 0 0 1-13.5 8L3 21l1.5-4.5A9 9 0 1 1 21 11.5Z"/></svg>Chat</button>
+      <button data-tab="history" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v11H8l-5 4V4Zm17 4h2v14l-5-4h-3"/></svg>History</button>
+      <button data-tab="settings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/></svg>Settings</button>
+    </nav>
+    <div class="homebar"></div>
+  </div>
+  <script>
+  (() => {
+    const root=document.getElementById('cortana-preview');
+    const messages=root.querySelector('#cortana-messages');
+    const defaultMarkup=messages.innerHTML;
+    const list=root.querySelector('#cortana-list');
+    const rename=root.querySelector('#cortana-rename');
+    const composer=root.querySelector('#cortana-compose');
+    const send=root.querySelector('#cortana-send');
+    let filter='active', current=1, next=5, renameId=null;
+    const chats=[
+      {id:1,title:'Afternoon schedule',date:'Today · 9:41 AM',archived:false,html:defaultMarkup},
+      {id:2,title:'Friday preparation',date:'Yesterday',archived:false,items:[['user','Help me prepare for Friday.'],['assistant','Let’s review your calendar, identify conflicts and prepare a short checklist.']]},
+      {id:3,title:'Weekend planning',date:'Tuesday',archived:false,items:[['user','Let’s plan our weekend.'],['assistant','We can review family commitments and find open time for your plans.']]},
+      {id:4,title:'Travel ideas',date:'Last week',archived:true,items:[['user','Help me plan a trip.'],['assistant','We can start with dates, destinations and your preferences.']]}
+    ];
+    const get=()=>chats.find(c=>c.id===current);
+    function bubble(role,txt){const d=document.createElement('div');d.className='bubble '+role;d.textContent=txt;return d;}
+    function renderChat(){const c=get();messages.replaceChildren();root.querySelector('#cortana-date').textContent=c?c.title.toUpperCase():'NEW CONVERSATION';if(c?.html){messages.innerHTML=c.html;}if(c?.items)for(const [role,txt] of c.items) messages.append(bubble(role,txt));if(c&&!c.html&&!c.items?.length){const e=document.createElement('div');e.className='empty';e.textContent='How can I help you today, Travis?';messages.append(e);}composer.classList.toggle('hidden',!c||c.archived);}
+    function tab(name){root.querySelectorAll('[data-screen]').forEach(s=>s.hidden=s.dataset.screen!==name);root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===name)));composer.classList.toggle('hidden',name!=='chat'||!get()||get().archived);if(name==='history')renderList();if(name==='chat')renderChat();}
+    function renderList(){list.replaceChildren();const rows=chats.filter(c=>c.archived===(filter==='archived'));root.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));if(!rows.length){const e=document.createElement('div');e.className='empty';e.textContent='No conversations here.';list.append(e);}for(const c of rows){const row=document.createElement('div');row.className='convo';const open=document.createElement('button');const title=document.createElement('b');title.textContent=c.title;const date=document.createElement('span');date.className='sub';date.textContent=c.date;open.append(title,date);open.onclick=()=>{current=c.id;tab('chat');};row.append(open);const action=(label,fn)=>{const b=document.createElement('button');b.className='small-action';b.textContent=label;b.onclick=fn;row.append(b);};if(!c.archived)action('Rename',()=>{renameId=c.id;rename.classList.remove('hidden');rename.querySelector('input').value=c.title;rename.querySelector('input').focus();});action(c.archived?'Restore':'Archive',()=>{c.archived=!c.archived;renderList();});list.append(row);}}
+    function newChat(){const c={id:next++,title:'New conversation',date:'Today',archived:false,items:[]};chats.unshift(c);current=c.id;tab('chat');send.querySelector('input').focus();}
+    function submit(text){const c=get();if(!c||c.archived||!text.trim())return;c.items??=[];if(c.title==='New conversation')c.title=text.trim().slice(0,36);c.items.push(['user',text.trim()]);c.items.push(['assistant',text==='Good morning'?'Good morning, Travis. Your sample calendar has a project check-in at 2:00 PM and a family appointment at 4:30 PM.':'This is a sample reply. In the native app, Cortana would answer your request using your existing OpenClaw capabilities.']);renderChat();send.querySelector('input').value='';}
+    root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+    root.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;rename.classList.add('hidden');renderList();});
+    root.querySelectorAll('[data-action="new"]').forEach(b=>b.onclick=newChat);
+    root.querySelector('[data-action="morning"]').onclick=()=>submit('Good morning');
+    send.onsubmit=e=>{e.preventDefault();submit(send.querySelector('input').value);};
+    rename.onsubmit=e=>{e.preventDefault();const c=chats.find(x=>x.id===renameId);const value=rename.querySelector('input').value.trim();if(c&&value)c.title=value;rename.classList.add('hidden');renderList();};
+  })();
+  </script>
+</div>
+
+</body>
+</html>
