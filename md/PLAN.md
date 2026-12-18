@@ -105,7 +105,9 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 
 ### T6 — Render safe Markdown
 
-- [ ] Add required Markdown formatting, including tables and code, and a confirmed system-browser HTTPS link path showing the parsed hostname.
+- **Status:** Complete — native Foundation parsing + SwiftUI text/table/code rendering, inert HTML/images, and explicit HTTPS hostname confirmation. New safety tests and link UI test were RED first; the final full regression is 40/40 passing with no skips. No WebView, remote image loader or third-party package.
+
+- [x] Add required Markdown formatting, including tables and code, and a confirmed system-browser HTTPS link path showing the parsed hostname.
 - **Acceptance:** no remote images, HTML execution, automatic resource loading, unsupported schemes or credential forwarding; link labels cannot disguise the confirmed destination. Select a minimal rendering approach after checking native support; justify any required dependency rather than adding a web framework by default.
 - **Verify:** one focused malicious/ordinary Markdown fixture plus link-policy tests and manual formatting checks (A10); observe no automatic external requests.
 - **Depends on:** T4; can follow T5 in one working sequence.

@@ -78,7 +78,8 @@ struct ChatView: View {
                 Label("CORTANA · PREVIEW", systemImage: "sparkle")
                     .font(.caption2.weight(.semibold)).foregroundStyle(PreviewTheme.accent)
             }
-            Text(verbatim: message.content).font(.body).textSelection(.enabled)
+            if message.role == .assistant { MarkdownView(message.content).font(.body) }
+            else { Text(verbatim: message.content).font(.body).textSelection(.enabled) }
         }
         .padding(16)
         .foregroundStyle(message.role == .user ? .white : PreviewTheme.ink)

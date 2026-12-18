@@ -55,6 +55,18 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(app.textFields["message-input"].isEnabled)
     }
 
+    func testExternalLinkShowsHostConfirmationAndCanBeCancelled() {
+        let app = XCUIApplication()
+        app.launch()
+        let link = app.buttons["external-link-example.com"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(app.buttons["Open in browser"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Open example.com?"].exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(link.exists)
+    }
+
     func testSettingsDescribePreviewAndHaveNoCredentialEntry() {
         let app = XCUIApplication()
         app.launch()

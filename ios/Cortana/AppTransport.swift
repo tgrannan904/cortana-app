@@ -51,7 +51,7 @@ actor MockAppTransport: AppTransport {
             if conversation.id == "sample-afternoon" {
                 history[conversation.id] = [
                     ChatMessage(id: "sample-user", conversationID: conversation.id, role: .user, content: "What does my afternoon look like?", sequence: 1),
-                    ChatMessage(id: "sample-assistant", conversationID: conversation.id, role: .assistant, content: "A fairly open afternoon.\n\n2:00 PM — Project check-in · Work · 30 min\n4:30 PM — Family appointment · Family · 1 hour\n\nSample data only. Your work calendar snapshot may not reflect recent changes.", sequence: 2)
+                    ChatMessage(id: "sample-assistant", conversationID: conversation.id, role: .assistant, content: "## A fairly open afternoon.\n\nHere is your **sample** calendar:\n\n| Time | Event |\n| --- | --- |\n| 2:00 PM | Project check-in · Work · 30 min |\n| 4:30 PM | Family appointment · Family · 1 hour |\n\n> Sample data only. Your work calendar snapshot may not reflect recent changes.\n\n[Example details](https://example.com/preview)", sequence: 2)
                 ]
             } else if conversation.id == "sample-friday" {
                 history[conversation.id] = [ChatMessage(id: "sample-friday-message", conversationID: conversation.id, role: .assistant, content: "Let’s review your calendar, identify conflicts and prepare a short checklist.", sequence: 1)]
