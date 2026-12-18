@@ -83,9 +83,9 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 
 ### T4 — Complete a mock asynchronous chat turn
 
-- **Status:** In progress; approved mock-only work.
+- **Status:** Complete — mock chat/composer and bounded foreground polling work; atomic protected request metadata supports lost-ack recovery without content persistence. Test-first evidence: 9/9 initial chat tests RED; UI composer RED; conflict regression RED before its safety fix. Final: 23/23 tests pass, no skips; simulator Debug build verified by the test run. See `md/c3-review.md`.
 
-- [ ] Add composer, message display and execution state with completed responses and active-app status polling through the transport abstraction.
+- [x] Add composer, message display and execution state with completed responses and active-app status polling through the transport abstraction.
 - **Acceptance:** pending/running/completed/failed/uncertain states are visible; a request marker is durable before dispatch if needed. Closing/disconnecting before acknowledgement recovers using the original identity without resubmitting or persisting message content. Unknown lookup stays unresolved. No streaming, persistent draft queue or transcript cache.
 - **Verify:** focused state/transport tests for a successful turn, lost acknowledgement with app termination, delayed original acceptance, reconnect and uncertain outcome; manually inspect loading/error/empty states. Mock state is test data, not production storage.
 - **Depends on:** T3.

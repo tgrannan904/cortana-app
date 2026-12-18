@@ -21,6 +21,21 @@ final class ShellUITests: XCTestCase {
         XCTAssertFalse(app.buttons["good-morning"].isEnabled)
     }
 
+    func testMockChatSubmissionShowsCompletedReply() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["new-conversation"].tap()
+        let input = app.textFields["message-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("A synthetic request")
+        XCTAssertTrue(app.buttons["send-message"].isEnabled)
+        app.buttons["send-message"].tap()
+        XCTAssertTrue(app.staticTexts["A synthetic request"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["This is a synthetic preview reply. No production agent was called."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Completed"].exists)
+    }
+
     func testSettingsDescribePreviewAndHaveNoCredentialEntry() {
         let app = XCUIApplication()
         app.launch()

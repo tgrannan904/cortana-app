@@ -4,8 +4,11 @@ struct ShellView: View {
     private enum Screen { case chat, history, settings }
     @State private var screen: Screen = .chat
     @State private var model: ShellModel
+    private let transport: any AppTransport
+    private let recovery = FileRecoveryStore()
 
     init(transport: any AppTransport) {
+        self.transport = transport
         _model = State(initialValue: ShellModel(transport: transport))
     }
 
@@ -24,7 +27,11 @@ struct ShellView: View {
             }
             TabView(selection: $screen) {
                 Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: .chat) {
-                    ChatPreview(conversation: model.selectedConversation)
+                    if let conversation = model.selectedConversation {
+                        ChatView(conversation: conversation, transport: transport, recovery: recovery).id(conversation.id)
+                    } else {
+                        ContentUnavailableView("No conversation selected", systemImage: "bubble.left")
+                    }
                 }
                 Tab("History", systemImage: "text.bubble", value: .history) {
                     ConversationList(model: model, create: createConversation) { id in
