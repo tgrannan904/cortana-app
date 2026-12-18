@@ -3,6 +3,8 @@ import Observation
 
 @MainActor @Observable
 final class ChatState {
+    var isArchived = false
+    private(set) var nextCursor: String?
     private(set) var messages: [ChatMessage] = []
     private(set) var execution: Execution?
     private(set) var unresolved = false
@@ -13,23 +15,46 @@ final class ChatState {
     private let transport: any AppTransport
     private let recovery: any RequestRecoveryStoring
     private let scope: String
+    private let pageSize: Int
 
     var canSend: Bool {
-        !isSubmitting && !unresolved && marker == nil && execution?.state != .uncertain
+        !isArchived && !isSubmitting && !unresolved && marker == nil && execution?.state != .uncertain
     }
     var shouldPoll: Bool { marker != nil && execution?.state != .uncertain }
 
-    init(conversationID: String, transport: any AppTransport, recovery: any RequestRecoveryStoring, scope: String) {
+    init(conversationID: String, transport: any AppTransport, recovery: any RequestRecoveryStoring, scope: String, pageSize: Int = 20) {
         self.conversationID = conversationID
         self.transport = transport
         self.recovery = recovery
         self.scope = scope
+        self.pageSize = pageSize
+    }
+
+    func loadMoreMessages() async {
+        guard let cursor = nextCursor else { return }
+        do {
+            let page = try await transport.messages(conversationID: conversationID, cursor: cursor, limit: pageSize)
+            merge(page.items)
+            nextCursor = page.nextCursor
+        } catch { errorMessage = "Older messages are unavailable. Reconnect to refresh history." }
+    }
+
+    private func refreshMessages() async throws {
+        let page = try await transport.messages(conversationID: conversationID, cursor: nil, limit: pageSize)
+        merge(page.items)
+        nextCursor = page.nextCursor
+    }
+
+    private func merge(_ incoming: [ChatMessage]) {
+        var indexed = Dictionary(uniqueKeysWithValues: messages.map { ($0.id, $0) })
+        for message in incoming { indexed[message.id] = message }
+        messages = indexed.values.sorted { $0.sequence == $1.sequence ? $0.id < $1.id : $0.sequence < $1.sequence }
     }
 
     func resume() async {
         do {
             marker = try recovery.load(scope: scope, conversationID: conversationID)
-            messages = try await transport.messages(conversationID: conversationID, cursor: nil, limit: 20).items
+            try await refreshMessages()
             if marker != nil { await poll() }
         } catch {
             unresolved = true // A corrupt/unreadable marker must never be overwritten by a new send.
@@ -87,7 +112,7 @@ final class ChatState {
         guard known.conversationID == conversationID, known.requestID == marker?.requestID else { throw AppFailure.unavailable }
         execution = known
         unresolved = false
-        messages = try await transport.messages(conversationID: conversationID, cursor: nil, limit: 20).items
+        try await refreshMessages()
         switch known.state {
         case .completed, .failed:
             try recovery.remove(scope: scope, conversationID: conversationID)

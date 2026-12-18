@@ -2,13 +2,17 @@ import SwiftUI
 
 struct ChatView: View {
     let conversation: Conversation
+    let restore: () -> Void
     @State private var state: ChatState
     @State private var draft = ""
     @Environment(\.scenePhase) private var scenePhase
 
-    init(conversation: Conversation, transport: any AppTransport, recovery: any RequestRecoveryStoring) {
+    init(conversation: Conversation, transport: any AppTransport, recovery: any RequestRecoveryStoring, restore: @escaping () -> Void = {}) {
         self.conversation = conversation
-        _state = State(initialValue: ChatState(conversationID: conversation.id, transport: transport, recovery: recovery, scope: "local-preview-owner-v1"))
+        self.restore = restore
+        let state = ChatState(conversationID: conversation.id, transport: transport, recovery: recovery, scope: "local-preview-owner-v1")
+        state.isArchived = conversation.archived
+        _state = State(initialValue: state)
     }
 
     var body: some View {
@@ -17,6 +21,13 @@ struct ChatView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(verbatim: conversation.title).font(.caption.weight(.semibold))
                         .foregroundStyle(PreviewTheme.secondary).frame(maxWidth: .infinity)
+                    if conversation.archived {
+                        Text("Archived conversation").font(.headline)
+                        Button("Restore conversation", action: restore)
+                    }
+                    if state.nextCursor != nil {
+                        Button("Load older messages") { Task { await state.loadMoreMessages() } }
+                    }
                     if state.messages.isEmpty {
                         ContentUnavailableView("How can I help you today?", systemImage: "sparkle",
                                                description: Text("Start a synthetic preview conversation. No production agent is connected."))
@@ -53,6 +64,7 @@ struct ChatView: View {
                 attempts += 1
             }
         }
+        .onChange(of: conversation.archived) { _, archived in state.isArchived = archived }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await state.resume() } }
         }

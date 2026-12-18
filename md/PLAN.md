@@ -93,7 +93,9 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 
 ### T5 — Browse and organize mock history
 
-- [ ] Add paged history, rename, archive, Archived Conversations and restore through the mock contract.
+- **Status:** Complete — snapshot paging, rename, archive/read/restore and archived-send protection are implemented against the in-memory server. All 8 new model tests and the archive UI test were RED before implementation; final full regression is 32/32 passing with no skips. See `md/c3-review.md`.
+
+- [x] Add paged history, rename, archive, Archived Conversations and restore through the mock contract.
 - **Acceptance:** two conversations remain distinct; archived history stays readable, sending requires restore, and an accepted completion after archive remains available. Archive never calls an OpenClaw mutation.
 - **Verify:** compact fixture exercising two pages, rename, archive/restore and interleaved conversations; focus state tests on ordering/identity, not duplicating every SwiftUI rendering detail.
 - **Depends on:** T4.

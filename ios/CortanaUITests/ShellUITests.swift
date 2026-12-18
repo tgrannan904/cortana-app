@@ -36,6 +36,25 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Completed"].exists)
     }
 
+    func testArchiveBrowseAndRestoreConversation() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["History"].tap()
+        let actions = app.buttons["actions-sample-afternoon"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.tap()
+        app.buttons["Archive"].tap()
+        app.segmentedControls.buttons["Archived"].tap()
+        let archived = app.buttons["conversation-sample-afternoon"]
+        XCTAssertTrue(archived.waitForExistence(timeout: 5))
+        archived.tap()
+        XCTAssertTrue(app.staticTexts["Archived conversation"].waitForExistence(timeout: 5))
+        app.buttons["Restore conversation"].tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Archived conversation"])
+        wait(for: [gone], timeout: 5)
+        XCTAssertTrue(app.textFields["message-input"].isEnabled)
+    }
+
     func testSettingsDescribePreviewAndHaveNoCredentialEntry() {
         let app = XCUIApplication()
         app.launch()

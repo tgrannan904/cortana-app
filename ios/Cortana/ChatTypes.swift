@@ -8,6 +8,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     let conversationID: String
     let role: Role
     let content: String
+    var sequence: Int = 0
 }
 struct Execution: Equatable, Sendable {
     let requestID: UUID

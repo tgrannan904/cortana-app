@@ -11,4 +11,12 @@ T3 physical-iPhone installation/testing, signing, agreement resolution and visua
 - Only request UUID, opaque conversation ID and fixed owner/server scope are written to an atomic file with complete file protection. No drafts, replies, content hashes, logs or transcript database are persisted. A storage failure prevents dispatch.
 - Mock server state is in-process, not durable production storage. If the app process terminates, the fake server may reset; a retained marker then remains explicitly unresolved rather than triggering a fabricated reply or resubmission. Live durability remains a later gate.
 
-All result bundles are local under `/private/tmp/`; they are not committed. Tests use synthetic data. Remaining tasks: T5 pagination/archive/rename, T6 safe Markdown/links, T7 Keychain/privacy/Good Morning preview. Stop at C3 after verification.
+All result bundles are local under `/private/tmp/`; they are not committed. Tests use synthetic data. Remaining tasks: T6 safe Markdown/links and T7 Keychain/privacy/Good Morning preview. Stop at C3 after verification.
+
+## T5 — complete
+
+- RED: `cortana-t5-red.xcresult` (new pagination/metadata/client tests), then `cortana-t5-ui-red.xcresult` (archive UI before controls).
+- GREEN: `cortana-t5-final.xcresult`, 32/32 tests pass, no skips; simulator Debug app/tests build successfully.
+- Native Active/Archived filter, rename alert, archive/restore menus, restore-from-chat, and explicit page controls. Archive retains history and allows accepted work to finish; new sends are blocked until restore.
+- Opaque mock cursors pin bounded snapshots and reject cross-conversation/filter reuse. The fake cursor cache expires and is bounded; live persistence remains out of scope here.
+- Client history fetches recent pages first, merges unique IDs and presents ascending sequence order; this documented mock-contract refinement keeps a new completed reply visible without downloading every older page. Older history remains explicitly pageable.

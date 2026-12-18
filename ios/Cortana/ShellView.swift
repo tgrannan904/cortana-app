@@ -28,7 +28,9 @@ struct ShellView: View {
             TabView(selection: $screen) {
                 Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: .chat) {
                     if let conversation = model.selectedConversation {
-                        ChatView(conversation: conversation, transport: transport, recovery: recovery).id(conversation.id)
+                        ChatView(conversation: conversation, transport: transport, recovery: recovery) {
+                            Task { await model.setArchived(id: conversation.id, archived: false) }
+                        }.id(conversation.id)
                     } else {
                         ContentUnavailableView("No conversation selected", systemImage: "bubble.left")
                     }

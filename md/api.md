@@ -57,7 +57,7 @@ Completed turns return only the final visible response. Poll status while the ap
 
 ## Pagination and order
 
-Default page size 20; maximum 50. Conversation lists sort by `updatedAt` descending, then opaque ID as a stable tie-breaker. Messages sort by `sequence` ascending. Cursors are opaque, authenticated-owner/resource/filter-bound server tokens. A cursor pins an app list/history snapshot so traversal neither skips nor repeats records as new messages arrive or metadata changes. A fresh list fetch reflects archive/rename changes; do not silently reuse a cursor with a different filter or conversation. Invalid cursors return `400 invalid_cursor`; expired snapshots return `410 cursor_expired` and require a fresh traversal. Initial cursor lifetime: 5 minutes. No internal session/path/SQL details in cursors.
+Default page size 20; maximum 50. Conversation lists sort by `updatedAt` descending, then opaque ID as a stable tie-breaker. Message pages return newest sequence first and traverse older snapshots; the client merges by ID and displays loaded messages in ascending sequence order. This T5 refinement keeps new replies visible without downloading the entire transcript. Cursors are opaque, authenticated-owner/resource/filter-bound server tokens. A cursor pins an app list/history snapshot so traversal neither skips nor repeats records as new messages arrive or metadata changes. A fresh list fetch reflects archive/rename changes; do not silently reuse a cursor with a different filter or conversation. Invalid cursors return `400 invalid_cursor`; expired snapshots return `410 cursor_expired` and require a fresh traversal. Initial cursor lifetime: 5 minutes. No internal session/path/SQL details in cursors.
 
 ## Initial contract bounds
 
