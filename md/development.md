@@ -1,6 +1,6 @@
 # Local development verification
 
-Task: T1. Initial simulator-environment verification complete; physical-device/signing follow-ups remain open. Observed during the approved implementation kickoff on December 17, 2026.
+Task: T1/T3. Initial environment verification complete; the owner subsequently confirmed successful physical-iPhone installation/testing, working signing, and resolution of the Apple Developer Program agreement issue. Observed during the approved implementation kickoff on December 17, 2026.
 
 ## Verified local environment
 
@@ -49,12 +49,52 @@ Sandboxed CoreSimulator queries failed with XPC/log access errors; approved exec
 
 Application tests run: none. There is no app or test target yet; the checks above verify the environment, not application behavior.
 
-## Device-only follow-ups
+## Owner-confirmed physical-device verification
 
-Before physical deployment, connect/pair the actual owner iPhone and verify its installed OS, supported developer connection, actual team and available provisioning profile. Verify the real profile's expiration and renewal/install requirements; do not invent a signing lifecycle or infer the absence of Developer Program membership from an empty local identity list.
+The owner reports successful installation and testing on the physical iPhone, working signing, and resolution of the Apple Developer Program agreement issue. The owner also approved the native shell and visual design and authorized T4–T7 through checkpoint C3.
 
-The final phone deployment target, team and bundle identifier remain unselected. Simulator mock development is authorized to proceed using the verified local SDK/runtime, without fabricating production signing values. Use unsigned simulator builds where appropriate and validate actual project commands in T3.
+Evidence provenance: owner confirmation, not a new agent-run physical-device test. Preserve the existing project signing settings. Exact phone OS/model, profile expiry/renewal details and precise device test counts were not supplied; do not invent them or repeat setup that already succeeded. Earlier inventory observations below describe the earlier simulator-only checkpoint, not a current signing failure.
 
-## Next task
+## T2/T3 build increment
 
-T2: define the mockable asynchronous app contract, including authenticated lookup by the original client request identity when acknowledgement is lost. T3 then establishes the minimal simulator shell and actual project build/test commands. Present that shell for owner visual-design review before expanding its visual design; discovery/server work can continue independently.
+The initial native project now exists at `ios/Cortana.xcodeproj`, with shared scheme `Cortana`, app source in `ios/Cortana`, XCTest unit tests in `ios/CortanaTests`, and native UI tests in `ios/CortanaUITests`. No third-party runtime/test dependency or project generator was installed. The app injects only `MockAppTransport`; `server/` has not been created.
+
+The project deployment target is **26.2**. The existing bundle ID **`local.cortana.preview`** and owner-configured signing team are preserved; physical installation/signing are now owner-verified. Tests/builds use `CODE_SIGNING_ALLOWED=NO` and were verified on the installed iOS 26.3.1 simulator.
+
+### Exact verification commands
+
+Full restored-source regression command (12 tests, no skips):
+
+```sh
+xcodebuild -quiet -project ios/Cortana.xcodeproj -scheme Cortana -destination 'platform=iOS Simulator,id=7DDBD546-EDA3-409A-844E-CAA646927383' -derivedDataPath /private/tmp/cortana-derived -resultBundlePath /private/tmp/cortana-t3-restored-green.xcresult CODE_SIGNING_ALLOWED=NO test
+```
+
+For repeat runs choose a new result-bundle path, or omit `-resultBundlePath` to let Xcode manage the result location. Xcode refuses to overwrite an existing result bundle. To focus tests, add `-only-testing:CortanaTests` or `-only-testing:CortanaUITests` before `test`.
+
+Unsigned Release simulator build:
+
+```sh
+xcodebuild -quiet -project ios/Cortana.xcodeproj -scheme Cortana -configuration Release -destination 'platform=iOS Simulator,id=7DDBD546-EDA3-409A-844E-CAA646927383' -derivedDataPath /private/tmp/cortana-derived CODE_SIGNING_ALLOWED=NO build
+```
+
+Install and launch that local build after the named simulator is booted:
+
+```sh
+xcrun simctl bootstatus 7DDBD546-EDA3-409A-844E-CAA646927383 -b
+xcrun simctl install 7DDBD546-EDA3-409A-844E-CAA646927383 /private/tmp/cortana-derived/Build/Products/Release-iphonesimulator/Cortana.app
+xcrun simctl launch 7DDBD546-EDA3-409A-844E-CAA646927383 local.cortana.preview
+```
+
+If shut down, first use `xcrun simctl boot 7DDBD546-EDA3-409A-844E-CAA646927383`. Simulator service/build commands require the environment's approved outside-sandbox access; do not interpret sandbox XPC errors as simulator defects or relax production policy.
+
+Inspect the local test summary:
+
+```sh
+xcrun xcresulttool get test-results summary --path /private/tmp/cortana-t3-restored-green.xcresult
+```
+
+The result reader also needs outside-sandbox access here because it maintains a result-report cache. Results/screenshots and the RED/GREEN record are summarized in [T3 visual review](t3-review.md). No server run/test command exists yet.
+
+## Current build phase
+
+The owner approved the native shell/visual design and successful physical-device testing. Continue T4–T7 with mandatory tests first, incremental local commits, and no production changes. Stop at checkpoint C3. Later physical-device checks of newly added functionality remain separate from the accepted T3 installation evidence.

@@ -1,6 +1,6 @@
 # Implementation Plan: Cortana iPhone App — V1
 
-Status: Approved by the owner with the final adjustments below. T1 initial local verification is complete with device-only follow-ups deferred; D1 began early but is access-blocked. Application implementation has not begun.
+Status: Approved by the owner with the final adjustments below. T1 initial local verification is complete with device-only follow-ups deferred; D1 began early but is access-blocked. T2 and T3 implementation/verification are complete. Owner approved the native visual design and physical-iPhone installation/testing; T4–T7 are authorized through checkpoint C3.
 
 Source: [approved specification](SPEC.md). This plan implements that scope without streaming, custom app locking, additional device support, or a new backup system. Formal VoiceOver testing and unrelated infrastructure/plugin requalification are not gates.
 
@@ -60,9 +60,9 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 
 ### T2 — Define the mockable asynchronous app contract
 
-- **Status:** In progress. Build authorized through T3; use `design/Cortana_UI_Mockup.html` for the initial native visual design and stop afterward for owner review. TDD is mandatory for all new behavior; record RED/GREEN evidence, regression checks and atomic task commits.
+- **Status:** Complete — `md/api.md` and synthetic `ios/CortanaTests/Fixtures/app-api.json` reviewed against A3/A5/A6/A8/A9. JSON parsed successfully; no runtime functionality added by T2. Build authorized through T3; use `design/Cortana_UI_Mockup.html` for the initial native visual design and stop afterward for owner review. TDD is mandatory for all new behavior; record RED/GREEN evidence and regression checks. The owner now authorizes incremental local build commits through T7; never push to GitHub without an explicit instruction.
 
-- [ ] Document conversation, message, execution and safe-error models; authenticated readiness; create/list/rename/archive/restore; message submission/status/history. Specify stable pagination, request identities, uncertain states and no passthrough fields.
+- [x] Document conversation, message, execution and safe-error models; authenticated readiness; create/list/rename/archive/restore; message submission/status/history. Specify stable pagination, request identities, uncertain states and no passthrough fields.
 - **Acceptance:** authenticated recovery lookup by the original request identity requires no lost message body and distinguishes known execution from unknown/unresolved lookup without authorizing replay; synthetic examples cover complete and uncertain responses; exact initial input/page/rate/concurrency/time bounds are documented for local contract work, with any OpenClaw-dependent limits labeled provisional. No real session/gateway specifics are needed for mocks.
 - **Verify:** review request/state examples against the spec's A3/A5/A6/A8/A9; cover duplicate identity with same/different payload and archive during execution. Use one contract document and a compact fixture set, not generated shared packages.
 - **Depends on:** T1 for local conventions; no D1 dependency.
@@ -72,13 +72,18 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 
 ### T3 — Run a minimal native shell with mock conversations
 
-- [ ] Create the smallest native project and injected transport; show synthetic active conversations and create/open a new one in memory.
+- **Status:** Complete — native preview built/launched on the verified iPhone simulator; 10 unit + 2 UI tests pass, no skips. Debug test build and Release build verified. Owner visual-design review approved. Physical-iPhone installation/testing and working signing are owner-confirmed; the Developer Program agreement issue is resolved. T4 is starting.
+- **Increment record:** T3a project/test scaffolding; T3b RED/GREEN in-memory list/create/select model; T3c RED/GREEN native presentation; T3d visual contrast correction and restored-source regression/build. Source organized into small view/model files; generated configuration, tests and screenshot artifacts made this larger than the original estimated file list without expanding functionality.
+- **Evidence:** [T3 review](t3-review.md), [actual commands](development.md), and `design/screenshots/`. Unit RED: 8/10 cases failed; model GREEN: 10/10. UI RED: 2/2 failed; final regression: 12/12 pass. Focused mutation: both existing selection tests caught inverted equality; correct source restored.
+- [x] Create the smallest native project and injected transport; show synthetic active conversations and create/open a new one in memory.
 - **Acceptance:** app builds and launches on the simulator; attempt owner-iPhone installation when verified signing/provisioning permits, recording any device-only blocker without blocking simulator development. Default titles and opaque identifiers need no agent call. No credentials or production connection are required.
 - **Verify:** simulator build/launch and a focused mock create/open check; record any successful physical-device install separately. After the initial native shell works, present it for an owner visual-design review before expanding its visual design; this review does not block independent discovery or server work. Record exact executable build/test commands and verified simulator destination in `md/development.md` once the project exists.
 - **Depends on:** T1–T2.
 - **Likely files:** `ios/Cortana.xcodeproj/project.pbxproj`, `ios/Cortana/CortanaApp.swift`, `ios/Cortana/AppTransport.swift`, `ios/Cortana/ConversationList.swift`, `md/development.md` (medium).
 
 ### T4 — Complete a mock asynchronous chat turn
+
+- **Status:** In progress; approved mock-only work.
 
 - [ ] Add composer, message display and execution state with completed responses and active-app status polling through the transport abstraction.
 - **Acceptance:** pending/running/completed/failed/uncertain states are visible; a request marker is durable before dispatch if needed. Closing/disconnecting before acknowledgement recovers using the original identity without resubmitting or persisting message content. Unknown lookup stays unresolved. No streaming, persistent draft queue or transcript cache.
@@ -259,4 +264,4 @@ A small evidence table in `md/acceptance.md` records result, source/version and 
 
 Initial local and remote access checks are recorded in `md/development.md` and `md/openclaw-discovery.md`. Installed OpenClaw interfaces remain uninspected. Runtime/transport, numerical limits, physical-device/signing values, history guarantees and deployment commands remain explicit discovery outputs, not established facts. Exact executable commands must be recorded as each real project/runtime is established, before its verification is claimed; placeholders above are not runnable instructions.
 
-Current action: proceed to T2 using verified simulator readiness; resume D1 through an authorized read-only path when available. Device/signing follow-ups remain deferred without blocking mock work. Continue incrementally through approved dependencies. Include the owner visual-design review after the initial native shell. Production changes and live effects still require their existing explicit approvals; plan approval does not authorize them.
+Current action: implement T4–T7 using mandatory RED-GREEN-REFACTOR and incremental local commits; update task evidence after each task. Stop at C3 for owner review. The T3 visual review/physical installation gate is passed on owner confirmation. D1 remains blocked; do not access or modify production as part of this build increment.

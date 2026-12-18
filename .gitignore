@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+DerivedData/
+*.xcresult/
+xcuserdata/
+*.xcuserstate
+.env
+.env.*
+*.pem
+*.key

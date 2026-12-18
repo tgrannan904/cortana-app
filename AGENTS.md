@@ -16,7 +16,8 @@ Follow the owner's current instructions and existing approvals. Do not infer aut
 
 - Specification review and clarification are complete. `md/SPEC.md` is approved, including the final scope reductions.
 - `md/PLAN.md` is approved with early read-only discovery, simulator-first progress, an owner visual-design review after the initial shell, and recovery of request identity before submission acknowledgement.
-- T1 initial local verification is complete; device/signing follow-ups remain deferred. D1 began early but is blocked before installed-interface inspection by remote read-access limits. Build is authorized through T3, followed by an owner visual-design review. T2 is starting; application/server code has not begun. See [development verification](md/development.md) and [OpenClaw discovery](md/openclaw-discovery.md) for actual evidence. Next approved task: T2, the mockable API contract.
+- T1 initial verification, T2 mock contract, and T3 native shell are complete; physical-iPhone installation/testing and signing are now owner-confirmed. D1 remains access-blocked before installed-interface inspection. See [development verification](md/development.md), [OpenClaw discovery](md/openclaw-discovery.md), and [T3 review](md/t3-review.md).
+- The owner approved T3 physical-device testing, resolved signing/Developer Program agreement, and visual design. Current authorization: T4–T7, then stop at C3 for review. Final verification: 10 unit + 2 UI tests pass, no skips; Debug tests and Release simulator build succeed. No live integration exists.
 - Simulator development must not wait on physical-device signing/provisioning. Minimal non-content request markers may be persisted for recovery; no transcript database or offline message queue.
 - Continue incrementally through approved tasks. All live-integration, fallback transcript-store and production-change gates remain in force.
 
@@ -27,7 +28,7 @@ Update this status as actual approvals and work occur. Keep plan checkboxes and 
 - **Root `AGENTS.md` is the only Markdown file permitted at the repository root. All other repository Markdown documents belong in `md/`, including the specification, plan, and future operational records.** Do not create a separate Markdown documentation tree.
 - TDD is mandatory for new functionality, business logic, behavioral changes and bug fixes: write and run failing tests first, implement the minimum, then refactor and run regression checks. Record RED/GREEN evidence; never write retrospective tests to justify existing behavior.
 - The approved visual reference is `design/Cortana_UI_Mockup.html`; build native SwiftUI, not a web wrapper.
-- Intended application source: `ios/`. Intended dedicated API source: `server/`. These directories do not exist yet.
+- Application source/project/tests: `ios/`. Intended dedicated API source: `server/`, which has not been created.
 - Keep client/server build, test and deployment processes independent. Use this one repository; do not introduce shared framework packages or extra infrastructure without a concrete need.
 - Keep the ordered task checklist in `md/PLAN.md`; do not duplicate it in another plan or task tracker.
 - Use relative links appropriate to each document location; links from this root guide point into `md/`.
@@ -83,7 +84,7 @@ Prepare concrete, reviewable actions, test data, expected effects, cleanup and r
 - Reuse applicable accepted infrastructure/plugin evidence and record its source/relevance. Do not rerun unrelated suites or add disruptive production tests merely to fill a checklist.
 - Prove new app/session security boundaries with relevant new evidence; prior plugin acceptance cannot prove a boundary it never exercised.
 - Reuse existing Lume/OpenClaw backup infrastructure. Include new persistent state/history, identify material gaps, and verify appropriate recovery; no separate backup platform or formal RPO/RTO targets.
-- Record real commands, test counts, device/build details and limitations as projects are established. There are currently no executable app build/test commands. Never report placeholders or unrun checks as passing.
+- Record real commands, test counts, device/build details and limitations as projects are established. Actual simulator build/test/install commands are in `md/development.md`; server commands do not exist yet. Never report placeholders or unrun checks as passing.
 - Never place secrets, credentials, private transcripts/calendar data or raw internal outputs in Git, fixtures, logs or ChatGPT. Bound operational log retention and exclude conversation contents.
 
 ## Scope discipline and collaboration
@@ -92,4 +93,4 @@ Use the spec-driven sequence: approved specification, approved plan, then small 
 
 Streaming is entirely beyond V1. Voice, Siri/Action Button, native push/reminders, proactive-delivery migration, GPS/maps, email, advanced calendar capabilities, multi-user/public distribution, permanent deletion, configurable retention, offline transcript storage and additional-device support are out of scope. Consult `md/SPEC.md` for the complete exclusion list.
 
-Give concise progress updates and report what changed, what was checked, and any actual blocker. Leave unrelated owner changes and staged files intact. The owner has authorized atomic Git commits for completed build tasks, after relevant tests/build verification and plan updates. No deployment or follow-on roadmap work is implied. Stop after T3 for the owner visual-design review; do not begin T4 without that review.
+Give concise progress updates and report what changed, what was checked, and any actual blocker. Leave unrelated owner changes and staged files intact. The owner now authorizes incremental local commits for the approved build work; update task progress and test evidence with each completed task. Do not push to GitHub. No deployment or follow-on roadmap work is implied. T3 visual review is approved; continue through T4–T7 and stop at checkpoint C3 for review.

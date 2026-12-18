@@ -157,7 +157,7 @@ Preserve the handoff's current production behavior, subject to read-only verific
 
 Intended structure: `ios/` for native source and tests; `server/` for the dedicated app API and tests; `md/` for all repository Markdown documents except root `AGENTS.md`, including contract/discovery/operational records, the source handoff, this approved specification (`md/SPEC.md`), and the implementation plan (`md/PLAN.md`). These responsibilities do not prescribe implementation order or a task plan.
 
-No executable app build/test commands exist yet. The approved plan must establish full copyable commands with actual project/scheme/runtime names for simulator build, iOS tests, server checks/tests, and local server development. Verify signing and device installation commands locally. Do not invent working commands or substitute successful mock tests for live acceptance.
+Actual simulator build/test/install commands are recorded in [development.md](development.md) as the native project is established. Server commands remain deferred until its runtime/project exists. Verify signing and physical-device installation commands locally. Do not invent working commands or substitute successful mock tests for live acceptance.
 
 Use Swift naming/native concurrency conventions for the client; explicit typed transport models and dependency-injected networking for deterministic tests. Establish backend formatting/type conventions after runtime selection. Keep API input validation and execution-state transitions explicit; avoid unnecessary dependencies or shared framework packages. No implementation-style code sample is included because implementation code is outside this review's authorization.
 
