@@ -1,6 +1,6 @@
 # Implementation Plan: Cortana iPhone App — V1
 
-Status: Approved by the owner with the final adjustments below. T1 initial local verification is complete with device-only follow-ups deferred; D1 began early but is access-blocked. T2 and T3 implementation/verification are complete. Owner approved the native visual design and physical-iPhone installation/testing; T4–T7 are authorized through checkpoint C3.
+Status: Approved by the owner with the final adjustments below. T1 initial local verification and owner-confirmed physical installation/signing are complete; exact profile lifecycle details remain unrecorded; D1 began early but is access-blocked. T2 and T3 implementation/verification are complete. Owner approved the native visual design and physical-iPhone installation/testing. T4–T7 are complete; stopped at checkpoint C3 for owner review. Final signed simulator regression: 53/53 pass; Release build succeeds.
 
 Source: [approved specification](SPEC.md). This plan implements that scope without streaming, custom app locking, additional device support, or a new backup system. Formal VoiceOver testing and unrelated infrastructure/plugin requalification are not gates.
 
@@ -52,7 +52,7 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 ### T1 — Verify the local development target
 
 - [x] Verify the initial local environment and record simulator readiness plus unresolved physical-device/signing follow-ups in `md/development.md`. Actual phone deployment settings remain deferred, not verified.
-- **Status:** Initial verification complete. Xcode 26.3 / iOS SDK 26.2 / available iOS 26.3.1 iPhone simulator verified. No connected phone or valid local signing identity was found; device-only verification remains open without blocking T2 or simulator development.
+- **Status:** Initial verification complete. Xcode 26.3 / iOS SDK 26.2 / available iOS 26.3.1 iPhone simulator verified. The initial inventory found no connected phone or valid local signing identity; the owner subsequently confirmed successful physical installation/testing, working signing and resolution of the Developer Program agreement issue. Exact phone OS/profile lifecycle details were not independently recorded.
 - **Acceptance:** record verified Xcode/SDK and simulator availability; record actual phone/signing details when available and clearly mark anything unresolved. Phone connectivity, signing or provisioning issues must not block simulator-based development; defer final device deployment settings until verified. Do not install SDKs or alter signing identities as incidental discovery.
 - **Verify:** read-only local tool/device inventory and owner-assisted device/team selection where needed; no production access.
 - **Depends on:** plan approval only.
@@ -115,13 +115,15 @@ Plan approval authorizes only the work covered by that approval. Separate existi
 
 ### T7 — Add manual credentials and native privacy behavior
 
-- [ ] Add manual credential settings backed by device-only, unlocked Keychain access; clear private display state on credential removal/authentication failure; obscure app-switcher content.
+- **Status:** Complete — device-only unlocked Keychain, manual credential controls, privacy/access clearing with late-response guards, opaque native lifecycle cover and ordinary-path Good Morning preview. All 11 new unit cases and both new UI flows were RED before implementation. Final signed simulator regression: 53/53 pass, no skips; final Release build succeeds. See `md/c3-review.md` for fixes, evidence and review artifacts.
+
+- [x] Add manual credential settings backed by device-only, unlocked Keychain access; clear private display state on credential removal/authentication failure; obscure app-switcher content.
 - **Acceptance:** no custom lock, plaintext credential preferences, persistent HTTP transcript cache, or transcript logging; use native labels/text scaling and light/dark appearance. Add the Good Morning control through the ordinary mock message path, clearly marked until its live request is verified.
 - **Verify:** focused Keychain/error-state tests and manual snapshot, appearance, large-text and settings checks. No formal VoiceOver audit. Inspect app-managed storage/log settings rather than building an instrumentation platform.
 - **Depends on:** T5–T6.
 - **Likely files:** `ios/Cortana/CredentialStore.swift`, `ios/Cortana/SettingsView.swift`, `ios/Cortana/CortanaApp.swift`, `ios/Cortana/ChatView.swift`, `ios/CortanaTests/CredentialTests.swift` (medium).
 
-**Checkpoint C3:** mock app demonstrates the V1 flows with safe rendering and native privacy. Record device/build/test evidence; no live integration is claimed.
+**Checkpoint C3 — ready for owner review:** T4–T7 are complete. Signed simulator suite: 46 unit + 7 UI tests pass (53 total), no skips; signed Release build succeeds. Manual Release checks cover conversation management, appearance/text scaling and privacy lifecycle. Owner-confirmed T3 physical-device/signing evidence is recorded separately; no new C3 physical-device test or live integration is claimed. **Stop here.**
 
 ## Tasks: discovery and local server workstream
 
@@ -268,4 +270,4 @@ A small evidence table in `md/acceptance.md` records result, source/version and 
 
 Initial local and remote access checks are recorded in `md/development.md` and `md/openclaw-discovery.md`. Installed OpenClaw interfaces remain uninspected. Runtime/transport, numerical limits, physical-device/signing values, history guarantees and deployment commands remain explicit discovery outputs, not established facts. Exact executable commands must be recorded as each real project/runtime is established, before its verification is claimed; placeholders above are not runnable instructions.
 
-Current action: implement T4–T7 using mandatory RED-GREEN-REFACTOR and incremental local commits; update task evidence after each task. Stop at C3 for owner review. The T3 visual review/physical installation gate is passed on owner confirmation. D1 remains blocked; do not access or modify production as part of this build increment.
+Current action: wait at C3 for owner review. Do not begin T8, backend implementation, live integration or production actions. D1 remains access-blocked and Gate A/Gate B remain in force. T4–T7 are saved as incremental local commits; no GitHub push is authorized.

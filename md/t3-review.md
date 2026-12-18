@@ -1,6 +1,6 @@
 # T3 native shell: visual review and verification
 
-Status: T3 implementation and final restored-source regression/build verification complete. Paused for owner visual-design review. Stop before T4.
+Status: T3 implementation, physical installation/testing and visual design were approved by the owner. This document preserves T3 evidence; see [C3 review](c3-review.md) for the current completed client checkpoint.
 
 ## What to review
 
@@ -46,4 +46,4 @@ Simulator verification uses iPhone 17 Pro / iOS 26.3.1, Xcode 26.3, iOS SDK 26.2
 
 D1 remains access-blocked; Gate A and any Gate B fallback-store approval still gate live integration. No production access or changes occurred during T2/T3.
 
-Owner handles staging, commits and GitHub. Changes are left in the working tree. Final verification is complete; request the owner's visual-design review and stop; do not start T4 or assume the review approves live work.
+At the T3 handoff the owner handled staging/commits. The later T4–T7 authorization permits incremental local commits; no GitHub push is authorized. The owner subsequently approved the visual design and physical installation, then authorized T4–T7. The current stop point is C3; no review approval implies live/production authorization.

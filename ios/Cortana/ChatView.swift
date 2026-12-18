@@ -7,10 +7,10 @@ struct ChatView: View {
     @State private var draft = ""
     @Environment(\.scenePhase) private var scenePhase
 
-    init(conversation: Conversation, transport: any AppTransport, recovery: any RequestRecoveryStoring, restore: @escaping () -> Void = {}) {
+    init(conversation: Conversation, transport: any AppTransport, recovery: any RequestRecoveryStoring, access: PreviewAccess? = nil, restore: @escaping () -> Void = {}) {
         self.conversation = conversation
         self.restore = restore
-        let state = ChatState(conversationID: conversation.id, transport: transport, recovery: recovery, scope: "local-preview-owner-v1")
+        let state = ChatState(conversationID: conversation.id, transport: transport, recovery: recovery, scope: "local-preview-owner-v1", access: access, onAuthorizationFailure: { access?.block() })
         state.isArchived = conversation.archived
         _state = State(initialValue: state)
     }
@@ -90,11 +90,12 @@ struct ChatView: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button {} label: {
-                Label("Good Morning", systemImage: "sun.max").font(.caption).padding(10)
+            Button { Task { await state.goodMorning() } } label: {
+                Label("Good Morning · preview", systemImage: "sun.max").font(.caption).padding(10)
                     .background(PreviewTheme.soft, in: Capsule())
             }
-            .disabled(true).accessibilityIdentifier("good-morning")
+            .disabled(!state.canSend).accessibilityIdentifier("good-morning")
+            .accessibilityHint("Sends a synthetic Good morning message through this chat. No alarm or live writes.")
             HStack {
                 TextField("Message Cortana", text: $draft)
                     .accessibilityIdentifier("message-input")

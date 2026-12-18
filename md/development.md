@@ -47,7 +47,7 @@ Also checked for profile-file presence, without opening profile contents, under:
 
 Sandboxed CoreSimulator queries failed with XPC/log access errors; approved execution outside the sandbox returned the runtime/device inventory successfully. Those initial errors are not evidence that the installed simulator is broken. CoreDevice reported zero physical devices. The final inventories and identity check above reflect the outside-sandbox results.
 
-Application tests run: none. There is no app or test target yet; the checks above verify the environment, not application behavior.
+During T1 no application tests ran, because no app/test target existed then. Later T3/C3 verification is recorded below.
 
 ## Owner-confirmed physical-device verification
 
@@ -97,4 +97,28 @@ The result reader also needs outside-sandbox access here because it maintains a 
 
 ## Current build phase
 
-The owner approved the native shell/visual design and successful physical-device testing. Continue T4–T7 with mandatory tests first, incremental local commits, and no production changes. Stop at checkpoint C3. Later physical-device checks of newly added functionality remain separate from the accepted T3 installation evidence.
+The owner approved the native shell/visual design and successful physical-device testing. T4–T7 are complete with mandatory tests first and incremental local commits. Final signed simulator suite: 53/53 pass, no skips; Release build succeeds. Stop at C3 for review; no production changes occurred. Later physical-device checks of newly added functionality remain separate from the accepted T3 installation evidence.
+
+## C3 signed simulator verification
+
+Keychain tests require a normally signed simulator host. Use ad-hoc simulator signing with the existing project team settings; do not disable Keychain protection or alter the device's signing identities. These flags affect local simulator build artifacts only.
+
+Full final regression command (choose a fresh result-bundle path for repeat runs):
+
+```sh
+xcodebuild -quiet -project ios/Cortana.xcodeproj -scheme Cortana -destination 'platform=iOS Simulator,id=7DDBD546-EDA3-409A-844E-CAA646927383' -derivedDataPath /private/tmp/cortana-signed-derived -resultBundlePath /private/tmp/cortana-c3-verified.xcresult CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- -test-timeouts-enabled YES -maximum-test-execution-time-allowance 90 test
+```
+
+Final Release preview build:
+
+```sh
+xcodebuild -quiet -project ios/Cortana.xcodeproj -scheme Cortana -configuration Release -destination 'platform=iOS Simulator,id=7DDBD546-EDA3-409A-844E-CAA646927383' -derivedDataPath /private/tmp/cortana-c3-release CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build
+```
+
+The earlier unsigned T3 commands remain historical evidence for the shell; use these signed commands for the current full suite. The actual developer team and profile configuration are preserved. No provisioning-update, agreement/account-management or production command is part of these checks.
+
+UI automation passes `--ui-testing` to the Debug build only, selecting an isolated test Keychain service and request-metadata directory. It never resets owner-managed enrollment. Release does not compile that test startup branch. Product startup still injects only the in-memory mock transport; no saved credential is sent to a network service.
+
+See [C3 review](c3-review.md) for RED/GREEN records, final results, review artifacts and remaining live-integration gates.
+
+Final C3 results: `/private/tmp/cortana-c3-verified.xcresult` reports 53 passed / 0 failed / 0 skipped. The final Release command above exits 0. Native appearance/text scaling, rename/archive/restore and privacy lifecycle were reviewed against synthetic Release data. Original simulator appearance/text size were restored. See `c3-review.md`; stop for owner approval before subsequent work.

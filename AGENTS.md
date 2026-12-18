@@ -17,9 +17,9 @@ Follow the owner's current instructions and existing approvals. Do not infer aut
 - Specification review and clarification are complete. `md/SPEC.md` is approved, including the final scope reductions.
 - `md/PLAN.md` is approved with early read-only discovery, simulator-first progress, an owner visual-design review after the initial shell, and recovery of request identity before submission acknowledgement.
 - T1 initial verification, T2 mock contract, and T3 native shell are complete; physical-iPhone installation/testing and signing are now owner-confirmed. D1 remains access-blocked before installed-interface inspection. See [development verification](md/development.md), [OpenClaw discovery](md/openclaw-discovery.md), and [T3 review](md/t3-review.md).
-- The owner approved T3 physical-device testing, resolved signing/Developer Program agreement, and visual design. Current authorization: T4–T7, then stop at C3 for review. Final verification: 10 unit + 2 UI tests pass, no skips; Debug tests and Release simulator build succeed. No live integration exists.
+- The owner approved T3 physical-device testing, resolved signing/Developer Program agreement, and visual design. T4–T7 are now complete; current gate is owner review at C3. Final verification: 46 unit + 7 UI tests pass (53 total), no skips; signed Debug tests and Release simulator build succeed. No live integration exists.
 - Simulator development must not wait on physical-device signing/provisioning. Minimal non-content request markers may be persisted for recovery; no transcript database or offline message queue.
-- Continue incrementally through approved tasks. All live-integration, fallback transcript-store and production-change gates remain in force.
+- Stop at C3 for owner review. Do not start T8 or live integration. All live-integration, fallback transcript-store and production-change gates remain in force.
 
 Update this status as actual approvals and work occur. Keep plan checkboxes and evidence accurate; do not mark proposed architecture or unverified external behavior as implemented.
 
@@ -93,4 +93,4 @@ Use the spec-driven sequence: approved specification, approved plan, then small 
 
 Streaming is entirely beyond V1. Voice, Siri/Action Button, native push/reminders, proactive-delivery migration, GPS/maps, email, advanced calendar capabilities, multi-user/public distribution, permanent deletion, configurable retention, offline transcript storage and additional-device support are out of scope. Consult `md/SPEC.md` for the complete exclusion list.
 
-Give concise progress updates and report what changed, what was checked, and any actual blocker. Leave unrelated owner changes and staged files intact. The owner now authorizes incremental local commits for the approved build work; update task progress and test evidence with each completed task. Do not push to GitHub. No deployment or follow-on roadmap work is implied. T3 visual review is approved; continue through T4–T7 and stop at checkpoint C3 for review.
+Give concise progress updates and report what changed, what was checked, and any actual blocker. Leave unrelated owner changes and staged files intact. The owner now authorizes incremental local commits for the approved build work; update task progress and test evidence with each completed task. Do not push to GitHub. No deployment or follow-on roadmap work is implied. T3 visual review and T4–T7 implementation are complete; remain stopped at checkpoint C3 for review.

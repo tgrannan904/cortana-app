@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 @MainActor @Observable
-final class ChatState {
+final class ChatState: PrivateDisplayClearing {
     var isArchived = false
     private(set) var nextCursor: String?
     private(set) var messages: [ChatMessage] = []
@@ -14,33 +14,57 @@ final class ChatState {
     let conversationID: String
     private let transport: any AppTransport
     private let recovery: any RequestRecoveryStoring
+    private var privateDisplayBlocked = false
+    private let onAuthorizationFailure: () -> Void
     private let scope: String
     private let pageSize: Int
 
     var canSend: Bool {
-        !isArchived && !isSubmitting && !unresolved && marker == nil && execution?.state != .uncertain
+        !privateDisplayBlocked && !isArchived && !isSubmitting && !unresolved && marker == nil && execution?.state != .uncertain
     }
-    var shouldPoll: Bool { marker != nil && execution?.state != .uncertain }
+    var shouldPoll: Bool { !privateDisplayBlocked && marker != nil && execution?.state != .uncertain }
 
-    init(conversationID: String, transport: any AppTransport, recovery: any RequestRecoveryStoring, scope: String, pageSize: Int = 20) {
+    init(conversationID: String, transport: any AppTransport, recovery: any RequestRecoveryStoring, scope: String, pageSize: Int = 20, access: PreviewAccess? = nil, onAuthorizationFailure: @escaping () -> Void = {}) {
         self.conversationID = conversationID
         self.transport = transport
         self.recovery = recovery
         self.scope = scope
         self.pageSize = pageSize
+        self.onAuthorizationFailure = onAuthorizationFailure
+        access?.register(self)
+    }
+
+    func goodMorning() async { await send("Good morning") }
+    func clearPrivateDisplay() {
+        privateDisplayBlocked = true
+        messages = []
+        execution = nil
+        nextCursor = nil
+        errorMessage = nil
+        unresolved = marker != nil
+    }
+    private func authorizationFailed() {
+        guard !privateDisplayBlocked else { return }
+        clearPrivateDisplay()
+        errorMessage = "Authentication failed. Replace your local credential in Settings."
+        onAuthorizationFailure()
     }
 
     func loadMoreMessages() async {
-        guard let cursor = nextCursor else { return }
+        guard !privateDisplayBlocked, let cursor = nextCursor else { return }
         do {
             let page = try await transport.messages(conversationID: conversationID, cursor: cursor, limit: pageSize)
+            guard !privateDisplayBlocked else { return }
             merge(page.items)
             nextCursor = page.nextCursor
-        } catch { errorMessage = "Older messages are unavailable. Reconnect to refresh history." }
+        } catch AppFailure.unauthorized { authorizationFailed() }
+        catch { errorMessage = "Older messages are unavailable. Reconnect to refresh history." }
     }
 
     private func refreshMessages() async throws {
+        guard !privateDisplayBlocked else { return }
         let page = try await transport.messages(conversationID: conversationID, cursor: nil, limit: pageSize)
+        guard !privateDisplayBlocked else { return }
         merge(page.items)
         nextCursor = page.nextCursor
     }
@@ -52,11 +76,14 @@ final class ChatState {
     }
 
     func resume() async {
+        guard !privateDisplayBlocked else { return }
         do {
             marker = try recovery.load(scope: scope, conversationID: conversationID)
             try await refreshMessages()
             if marker != nil { await poll() }
-        } catch {
+        } catch AppFailure.unauthorized { authorizationFailed() }
+        catch {
+            guard !privateDisplayBlocked else { return }
             unresolved = true // A corrupt/unreadable marker must never be overwritten by a new send.
             errorMessage = "Preview history or recovery metadata is unavailable. Try reconnecting."
         }
@@ -83,7 +110,8 @@ final class ChatState {
             marker = intent
             let accepted = try await transport.submit(conversationID: conversationID, requestID: intent.requestID, content: text)
             try await apply(accepted)
-        } catch let failure as AppFailure where [.invalidInput, .archived, .busy].contains(failure) {
+        } catch AppFailure.unauthorized { authorizationFailed() }
+        catch let failure as AppFailure where [.invalidInput, .archived, .busy].contains(failure) {
             do {
                 try recovery.remove(scope: scope, conversationID: conversationID)
                 marker = nil
@@ -96,7 +124,7 @@ final class ChatState {
     }
 
     func poll() async {
-        guard !isSubmitting else { return }
+        guard !privateDisplayBlocked, !isSubmitting else { return }
         do {
             guard let intent = try marker ?? recovery.load(scope: scope, conversationID: conversationID) else { return }
             marker = intent
@@ -105,14 +133,17 @@ final class ChatState {
                 return
             }
             try await apply(known)
-        } catch { markUnknown() }
+        } catch AppFailure.unauthorized { authorizationFailed() }
+        catch { markUnknown() }
     }
 
     private func apply(_ known: Execution) async throws {
+        guard !privateDisplayBlocked else { return }
         guard known.conversationID == conversationID, known.requestID == marker?.requestID else { throw AppFailure.unavailable }
         execution = known
         unresolved = false
         try await refreshMessages()
+        guard !privateDisplayBlocked else { return }
         switch known.state {
         case .completed, .failed:
             try recovery.remove(scope: scope, conversationID: conversationID)
@@ -127,6 +158,7 @@ final class ChatState {
     }
 
     private func markUnknown() {
+        guard !privateDisplayBlocked else { return }
         unresolved = true
         errorMessage = "The request outcome is unresolved. Reconnect to check; do not resend."
     }

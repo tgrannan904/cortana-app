@@ -4,12 +4,24 @@ struct ShellView: View {
     private enum Screen { case chat, history, settings }
     @State private var screen: Screen = .chat
     @State private var model: ShellModel
+    @State private var access: PreviewAccess
+    @State private var credentials: CredentialsModel
     private let transport: any AppTransport
-    private let recovery = FileRecoveryStore()
+    private let recovery: any RequestRecoveryStoring
 
-    init(transport: any AppTransport) {
+    init(transport: any AppTransport, recovery: any RequestRecoveryStoring = FileRecoveryStore(), credentialStore: any CredentialStoring = KeychainCredentialStore()) {
         self.transport = transport
-        _model = State(initialValue: ShellModel(transport: transport))
+        self.recovery = recovery
+        let access = PreviewAccess()
+        let model = ShellModel(transport: transport)
+        access.register(model)
+        _access = State(initialValue: access)
+        _model = State(initialValue: model)
+        _credentials = State(initialValue: CredentialsModel(store: credentialStore, onSaved: {
+            access.allow()
+            model.allowPrivateDisplay()
+            Task { await model.load() }
+        }, onRemoved: { access.block() }))
     }
 
     var body: some View {
@@ -21,28 +33,32 @@ struct ShellView: View {
             if let error = model.errorMessage {
                 HStack {
                     Text(verbatim: error).font(.caption)
-                    Button("Retry") { Task { await model.load() } }
+                    Button("Retry") { Task { await model.load(archived: model.archivedFilter) } }
                 }
                 .padding(12)
             }
             TabView(selection: $screen) {
                 Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: .chat) {
-                    if let conversation = model.selectedConversation {
-                        ChatView(conversation: conversation, transport: transport, recovery: recovery) {
+                    if access.blocked { paused }
+                    else if let conversation = model.selectedConversation {
+                        ChatView(conversation: conversation, transport: transport, recovery: recovery, access: access) {
                             Task { await model.setArchived(id: conversation.id, archived: false) }
-                        }.id(conversation.id)
+                        }.id("\(conversation.id)-\(access.generation)")
                     } else {
                         ContentUnavailableView("No conversation selected", systemImage: "bubble.left")
                     }
                 }
                 Tab("History", systemImage: "text.bubble", value: .history) {
-                    ConversationList(model: model, create: createConversation) { id in
-                        model.openConversation(id: id)
-                        screen = .chat
+                    if access.blocked { paused }
+                    else {
+                        ConversationList(model: model, create: createConversation) { id in
+                            model.openConversation(id: id)
+                            screen = .chat
+                        }
                     }
                 }
                 Tab("Settings", systemImage: "gearshape", value: .settings) {
-                    PreviewSettings()
+                    SettingsView(model: credentials)
                 }
             }
             .toolbarBackground(PreviewTheme.panel, for: .tabBar)
@@ -51,6 +67,11 @@ struct ShellView: View {
         .background(PreviewTheme.background)
         .tint(PreviewTheme.accent)
         .task { await model.load() }
+        .background(PrivacyShield().allowsHitTesting(false))
+    }
+
+    private var paused: some View {
+        ContentUnavailableView("Access paused", systemImage: "lock", description: Text("Replace your local credential in Settings to continue. Conversation history has not been deleted."))
     }
 
     private var header: some View {
@@ -69,7 +90,7 @@ struct ShellView: View {
                     .frame(width: 44, height: 44)
                     .background(PreviewTheme.soft, in: RoundedRectangle(cornerRadius: 13))
             }
-            .disabled(model.isLoading)
+            .disabled(model.isLoading || access.blocked)
             .accessibilityLabel("New conversation")
             .accessibilityIdentifier("new-conversation")
         }
