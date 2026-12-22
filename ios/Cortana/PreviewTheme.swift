@@ -1,17 +1,17 @@
 import SwiftUI
 import UIKit
 
-// Colors from the owner's HTML reference; standard semantic text sizes scale with iOS.
+// Colors follow design/Cortana-V1.png. Text uses native semantic sizes.
 enum PreviewTheme {
-    static let background = color(light: 0xF8F9FC, dark: 0x0B111E)
-    static let panel = color(light: 0xFFFFFF, dark: 0x111B2B)
-    static let ink = color(light: 0x182331, dark: 0xE9F1F9)
-    static let secondary = color(light: 0x687785, dark: 0x9EAFC1)
-    static let line = color(light: 0xE1E7ED, dark: 0x253449)
-    static let accent = color(light: 0x087F94, dark: 0x69E4F2)
-    static let onAccent = color(light: 0xFFFFFF, dark: 0x09232B)
-    static let soft = color(light: 0xE6F5F8, dark: 0x152E40)
-    static let user = color(light: 0x0B7689, dark: 0x176F83)
+    static let background = color(light: 0xF5F9FB, dark: 0x06151F)
+    static let panel = color(light: 0xFFFFFF, dark: 0x122936)
+    static let ink = color(light: 0x172A38, dark: 0xEAF2F6)
+    static let secondary = color(light: 0x5C7281, dark: 0x9BAFBA)
+    static let line = color(light: 0xD9E5EA, dark: 0x26434F)
+    static let accent = color(light: 0x007E90, dark: 0x64DDEA)
+    static let onAccent = color(light: 0xFFFFFF, dark: 0x06232D)
+    static let soft = color(light: 0xE0F3F5, dark: 0x103B47)
+    static let user = color(light: 0x007E90, dark: 0x007E90)
 
     private static func color(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -24,15 +24,14 @@ enum PreviewTheme {
 }
 
 struct CortanaOrb: View {
+    var size: CGFloat = 44
+
     var body: some View {
-        Circle()
-            .fill(RadialGradient(colors: [Color(red: 0.47, green: 0.89, blue: 0.94),
-                                         Color(red: 0.09, green: 0.41, blue: 0.50),
-                                         Color(red: 0.09, green: 0.22, blue: 0.30)],
-                                 center: .topLeading, startRadius: 0, endRadius: 45))
-            .overlay(Circle().stroke(.white.opacity(0.4), lineWidth: 1).padding(8))
-            .overlay(Image(systemName: "diamond").font(.body).foregroundStyle(.white))
-            .frame(width: 44, height: 44)
+        Image("CortanaArtwork")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.23))
             .accessibilityHidden(true)
     }
 }

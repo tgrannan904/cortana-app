@@ -1,273 +1,379 @@
 # Implementation Plan: Cortana iPhone App — V1
 
-Status: Approved by the owner with the final adjustments below. T1 initial local verification and owner-confirmed physical installation/signing are complete; exact profile lifecycle details remain unrecorded; D1 began early but is access-blocked. T2 and T3 implementation/verification are complete. Owner approved the native visual design and physical-iPhone installation/testing. T4–T7 are complete; the owner completed the physical-iPhone walkthrough and approved C3. Final signed simulator regression: 53/53 pass; Release build succeeds.
+Status: **D2.1 architecture and best-effort disconnected original-response recovery are owner-approved — 2026-12-21.** T3.1 remains owner-approved. Complete normal connected visible output, existing-API-database status/dedup persistence, explicit tracked uncertainty/no automatic resubmission, side-effect-safe wording and supported backend `agent` expected-session protection are mandatory. Some interrupted executions may remain inconclusive. D2.1 architectural approval does not pass runtime tests: Gate 1 stays formally closed with accepted limitations, history Gate 2/B stays retired (not passed), and Gate 3/T12 runtime verification remains outstanding. The owner authorized T5.1a and T5.1b sequentially with one review after both. T5.1a and T5.1b are now owner-approved. T11.1/T11.2 are owner-approved. T9.1 and T10.1 are owner-approved. T4.1 and T4.2 are now implemented sequentially and locally verified (100 signed simulator tests after recovery UI simplification; Release passed), awaiting their single owner visual/physical-device review; do not begin T12.1. No production contact or Git publication is authorized. Do not perform additional discovery unless a concrete implementation blocker arises.
 
-Source: [approved specification](SPEC.md). This plan implements that scope without streaming, custom app locking, additional device support, or a new backup system. Formal VoiceOver testing and unrelated infrastructure/plugin requalification are not gates.
+Source of truth: [approved SPEC.md](SPEC.md). The owner has approved its revised lifecycle: same native session after relaunch with an empty display; only explicit New Chat intentionally starts fresh; confirmed New Chat may proceed while prior work remains tracked and automatically reconciled; only unacknowledged uncertainty requires a contextual warning. This plan supersedes conflicting history-centric task descriptions and dependencies. Previous evidence remains historical and is not relabeled as new acceptance.
 
-## Approach and decisions
+## Objective and implementation boundaries
 
-Begin T1 local development verification and D1 read-only OpenClaw discovery early alongside each other to expose architectural blockers. Develop the native app against a small asynchronous API contract and synthetic mock transport independently of discovery, without modifying production. Neither workstream requires a new repository or shared framework. Mock application progress must not wait on external discovery.
+Deliver a lightweight, private, secure, single-user native iPhone interface to existing Cortana. Reuse SwiftUI/URLSession, existing native rendering and privacy controls, the Node ES-module/built-in HTTP/SQLite API, the verified SDK/device identity, and existing Lume/Tailscale deployment infrastructure. Do not add a transcript store, new plugin/patch, framework, queue service, infrastructure or unnecessary dependency.
 
-Use separate `ios/` and `server/` directories and independent build/test processes. Keep the alarm service untouched. SwiftUI and URLSession are fixed client choices. Select the smallest suitable server runtime after discovering actual interface and service constraints; do not choose a framework or gateway transport based on an assumed endpoint.
+Keep one active opaque conversation ID and only the non-content state needed for ownership, session binding, request identity, execution safety and recovery. Persist verified status and duplicate-prevention facts in the existing API database, separately from best-effort original response availability after disconnection. Normal connected replies remain complete; truncated snapshots never substitute for full replies. Verified turn completion does not confirm a particular external effect; missing evidence remains uncertain and tracked without automatic replay, including permanently inconclusive cases accepted by the owner. Messages/drafts/warning bodies remain in memory; only scoped per-operation warning acknowledgement persists with existing non-content safety metadata. Old native sessions remain untouched; native storage, retention, compaction, memory and maintenance are OpenClaw's responsibility. **The global maxDiskBytes=false proposal is withdrawn; no native retention change is planned.**
 
-The API authenticates an app credential to a fixed owner and maps opaque conversation IDs to server-controlled Cortana sessions. The client has no gateway credentials, session selector, generic tool API, or control over agent authority. A new protected SQLite metadata/execution store is the proposed simple local persistence choice, separate from the alarm database and Shared Knowledge; finalize it against discovery findings. A transcript store is conditional on a separate approved design, not implicitly authorized by this plan.
+The API remains the primary application boundary: fixed owner/Cortana, server-owned native targets, explicit upstream RPC allowlist and server-built parameters. Continue using exactly operator.write with the dedicated independently revocable device credential, server-only protected keys, a restricted production service account, redacted diagnostics and no shared-credential fallback. Accepted credential blast radius remains; removing history APIs does not narrow a stolen native credential's authority.
 
-Message submission and response retrieval are separate operations: persist acceptance and request identity, execute asynchronously, and recover status and a completed response on reconnect. Use ordinary bounded status polling while the app is active, not streaming or iOS background-execution infrastructure. Treat unresolved dispatch/crash outcomes as uncertain rather than replaying them. Serialize turns within each conversation; reject overlap explicitly as the initial simplest behavior.
+Normal implementation and tests are offline/local until separately approved live actions. A native adapter module may be implemented against verified contracts and injected fakes; that is not permission to connect it to Lume. No staging, commit or push is authorized.
 
-Before sending a new message, durably record only minimal non-content request metadata if needed: request identity, opaque conversation identity, submission phase and an optional timestamp, scoped to the configured server/owner. Do not persist message text, a payload-derived content hash, replies, credentials outside Keychain, or a local transcript database. After a lost submission acknowledgement or app closure, recover by the original request identity using an authenticated status lookup that does not require the message body. A missing/unknown lookup is not permission to resend: the original submission may still be in flight. Do not mint a new identity or automatically resend; retain an unresolved state until safely reconciled or reviewed. Remove resolved local markers after reconciliation. Preserve unresolved identities across app closure and same-owner credential replacement; key their scope to the server and fixed owner, not the bearer token. Never apply a marker to a different server/owner.
+## Preserved completed work and evidence
 
-Use supported history retrieval if it guarantees complete original visible messages. Otherwise stop for transcript-store design approval. Protect state and logs, reuse existing backup infrastructure, and keep operational procedures manual where appropriate for one owner.
+Completed IDs stay completed in their recorded scope. Follow-up IDs below represent changes required by the new specification; they do not erase prior acceptance.
 
-All repository Markdown documents belong in `md/`, except `AGENTS.md`, which is the only Markdown file at the repository root. This document contains the ordered task checklist and checkpoints; keep task tracking here rather than duplicating it in another plan or tracker. Paths below are anticipated, not files already present. Each task should fit one focused session and roughly 1–5 files; split a task before execution if discovery or generated project structure makes it larger. Splitting must not expand scope.
+| ID | Recorded completion / reusable value | Scope adjustment |
+|---|---|---|
+| T1 | Local Xcode/SDK/simulator verification; owner-confirmed working signing and physical installation | Recheck only changed target/signing facts before installation; no repeated setup |
+| T2 | Mock contract, typed models, synthetic fixtures, safe errors and stable request identities | D2.1 revision is architecturally approved; retire obsolete history/catalog shapes in the scheduled cleanup tasks |
+| T3 | Native shell and owner-approved initial visual design | T3.1 simplifies layout; preserve theme, accessibility and supplied Home Screen icon |
+| T4 | Async chat, foreground status polling and protected non-content request markers | T4.1/T4.2 adapt resume and outstanding-operation handling |
+| T5 | Mock history/list/rename/archive/restore, historically accepted | Functionality removed from V1; retire it in T5.1, retaining applicable isolation tests |
+| T6 | Native safe Markdown/tables/code and confirmed HTTPS opening | Reuse unchanged; no WebView/media/network renderer |
+| T7 | Device-only unlocked Keychain, enrollment/settings, privacy cover, late-response protection and Good Morning control | Preserve; new lifecycle must not regress these controls |
+| T8 | Authenticated loopback mock API, protected credentials, validation/redacted errors | Reuse rather than rebuild authentication/server foundation |
+| T9 | Protected non-content SQLite, owner/session associations, idempotent creation and transactions | T9.1 retains safety state and replaces catalog lifecycle |
+| T10 | Durable execution state/deduplication, conflict/concurrency checks and restart uncertainty | Reuse safety behavior; decouple from active-chat selection/history capture |
+| T11 | Mock visible-history/capture implementation and tests | History pipeline is obsolete; preserve visible-only/error/identity lessons in current-turn replacements |
+| D1 / D2 | Installed source/docs, Option B design and Gate 1 outcomes | D2.1 architecture is approved; reuse facts and retain runtime verification in T12–T15, without repeated discovery |
 
-## Dependencies and approval boundaries
+Relevant evidence: [C3 review](c3-review.md), [S1 review](s1-review.md), [T11 review](t11-review.md), [development commands](development.md), [Gate 1 decision](gate-1-closure-review.md) and [discovery](openclaw-discovery.md). Historical native simulator regression: 46 unit + 7 UI tests passed; local backend: 63/63 at T11; disposable Gate 1 requester: 121/121 at its last functional change. The supplied icon's simulator build also passed. Counts are evidence snapshots, not targets for the revised suite or new native passes. Local fake-provider compaction/restore tests do not establish native durability and are no longer a history acceptance dependency.
+
+C3/S1 remain accepted checkpoints. The changed shell/lifecycle still needs focused owner review; do not repeat unchanged signing, full plugin suites or completed discovery merely because the plan changed.
+
+## Verification ledger and review workflow
+
+| Existing gate | Current treatment / remaining evidence |
+|---|---|
+| Gate 1 | **CLOSED, preserved.** Device-only authentication, effective write probes, pairing/approval denials and empty Cortana canonical binding verified. Step 6 ambiguous/not passed; step 7 unexecuted; both retired native closure conditions. Step 8 unexecuted with owner-accepted gap. Diagnostic limitation, non-exhaustive authority evidence, untested destructive revocation and retained synthetic session remain documented. No new enrollment, scope upgrade, inventory repetition or cleanup is scheduled. |
+| Historical Gate 2 / Gate B | **RETIRED — removed by owner scope decision, not passed.** No indefinite history retention, historical reconstruction/pagination, fallback transcript store, native transcript backup or global maintenance-change prerequisite. Preserve old findings and unexecuted statuses. |
+| Remaining Gate A interface/response evidence | D2.1 architecture is approved from installed-source evidence. T12/T15 still verify complete connected visible output/hidden exclusion, guarded active-session continuation and New Chat. Original response recovery after disconnection is best effort. No additional discovery unless a concrete implementation blocker arises; no historical-reader investigation. |
+| Gate 3 | **Open, runtime verification unstarted.** Verify durable API acceptance/observed status/dedup, one dispatch, status-versus-reply availability, verified-completion/unavailable versus uncertain state separation, acknowledged contextual warnings and no replay. Include New Chat while outstanding, no cross-chat replies and no repeat of acknowledged warnings. Inconclusive interrupted executions may remain tracked and uncertain. No exactly-once tool-effect or universal terminal-resolution guarantee, forced restart/compaction or exhaustive fault matrix. |
+| T12 mandatory security acceptance | Actual API/adapter tests prove zero upstream dispatches for manipulated owner/agent/native-session/method/policy fields; retain request/operation ownership, Discord/unrelated-session isolation, fixed targets, RPC allowlists, restricted OS account, protected credentials and no fallback. Gate 1 does not replace this evidence. |
+
+There are **no additional verification gates**. Checkpoints below reuse the existing design, local-integration, deployment and acceptance reviews; they organize work and do not add independent qualification programs.
+
+For each separately authorized implementation task: write a focused failing test (RED), implement the smallest change (GREEN), refactor and run affected regression/build checks. Record commands, counts and limitations. Retire tests only when their sole assertion is removed product scope, with the reason recorded; preserve or migrate security/recovery assertions first. Do not remove a failure merely to obtain a green run.
+
+**Complete one leaf task and stop for owner review. Do not start the next task or batch tasks without explicit owner authorization.** Plan approval and task completion do not authorize live calls or production actions. Each task is intended for roughly 1–5 directly affected source/test files; if it expands beyond a focused session, propose a smaller suffix task before starting. Documentation/evidence updates accompany the task but do not justify unrelated refactors. No automatic commit/push.
+
+## Dependency map and execution order
 
 ```mermaid
 flowchart TD
-    A[T1 Local environment] --> B[T2 Mock API contract]
-    B --> C[T3–T7 Native app with mocks]
-    D[D1 Read-only OpenClaw discovery] --> E[D2 Integration decisions]
-    B --> E
-    E --> F[T8–T11 Local server with fake adapter]
-    E --> G{Security and history gates satisfied?}
-    F --> G
-    G -->|Yes| H[T12–T13 Live adapter implementation]
-    G -->|No| I[Stop for limitation or transcript design review]
-    C --> J[T14 Client and local API integration]
-    F --> J
-    H --> K[T15 Authorized live verification]
-    J --> K
-    K --> L[T16 Deployment and recovery packet]
-    L --> M[Owner approval of production actions]
-    M --> N[T17 Private deployment]
-    N --> O[T18 Focused acceptance and handover]
+    D[D2.1 Current contract] --> U[T3.1 Shell]
+    U --> H[T5.1 Remove iOS history]
+    D --> F[T11.1 Fake current reply]
+    F --> B[T11.2 Remove backend history]
+    B --> S[T9.1 Active binding]
+    S --> E[T10.1 Independent operation status]
+    H --> R[T4.1 Resume opaque binding]
+    S --> R
+    R --> N[T4.2 New Chat and notices]
+    E --> N
+    D --> A[T12.1 Device adapter boundary]
+    S --> L[T12.2 Native lifecycle]
+    A --> L
+    L --> V[T12.3 Visible current response]
+    V --> X[T13.1 Native execution]
+    E --> X
+    X --> Q[T13.2 Interrupted recovery]
+    Q --> T[T14 URLSession integration]
+    N --> T
+    T --> I[T15.1 Local end-to-end]
+    I --> J[T15.2 Approved live lifecycle/recovery]
+    J --> K[T15.3 Existing capabilities]
+    K --> P[T16.1 Deployment packet]
+    P --> W[T16.2 Non-content recovery]
+    W --> Z[T17 Approved deployment]
+    Z --> Y[T18 Physical iPhone acceptance]
 ```
 
-“Live adapter implementation” is code work only after Gate A and the relevant Gate B decision; it is not permission to execute turns or change Lume. Local server work uses synthetic fake adapters. If D2 is blocked, T1–T7 remain independently actionable; provisional contract details may be refined before client/server integration.
+The ordered tasks below remain the default sequence; T3.1 was explicitly authorized before D2.1 and both are now architecturally accepted in their recorded scopes. T5.1 is owner-approved; T11.1/T11.2 are owner-approved; T9.1 and T10.1 are owner-approved. T4.1/T4.2 are implemented and verified locally; next is their single owner review and physical-iPhone testing before T12.1. Independent branches or batching require explicit approval; there is no assumed parallel agent work. No further discovery unless a concrete implementation blocker arises. If one does arise, identify the exact missing property and propose the smallest scoped resolution within the existing tasks/approval boundaries; do not reopen history or add speculative infrastructure.
 
-Plan approval authorizes only the work covered by that approval. Separate existing gates remain: fallback transcript-store approval; agreed live test plan/owner authorization; and production deployment, service restart, routing or policy changes. Checkpoints below record evidence and findings; they do not introduce additional approval gates. Stop for an unmet mandatory gate or material design/scope change.
+## Remaining task list
 
-## Tasks: independent client workstream
+### D2.1 — Revise the current-chat and operation contract
 
-### T1 — Verify the local development target
+- [x] **Purpose:** define the minimum API/native integration architecture. **Architecturally owner-approved, 2026-12-21**, including best-effort original response recovery after disconnection and the documented possibility of inconclusive interrupted executions.
+- **Approved direction:** [five-endpoint API](api.md), [recovery semantics](recovery.md) and [installed-source findings](d2-1-source-followup.md). Resume the same opaque active binding; explicit idempotent New Chat; server-owned native identity; request-bound status independent of the active chat and response text. Use supported backend `agent` expected-session constraints. Persist verified status/dedup metadata in the existing API database. Preserve complete connected output; never substitute a clipped snapshot for a complete reply.
+- **Evidence and limits:** reuse Gate 1 and the completed source-only follow-up. Native run identity is pre-recordable; `agent.wait` observations are bounded in-memory, exact-run audit evidence best-effort, and terminal reply snapshots sanitized/capped at 4,096 characters. These limits do not authorize replay, indefinite native retention, transcript storage or historical retrieval. Missing evidence remains uncertain and tracked; verified turn completion does not prove a specific external effect.
+- **Remaining verification ownership:** T12.1 actual adapter/security boundary; T12.2 missing/replaced-session guards and canonical binding; T12.3 full connected visible output/hidden exclusion and snapshot rejection; T13.1 durable observed status and one dispatch; T13.2 lost-ack/cache-loss/inconclusive recovery; T4.2/T14 contextual warnings, durable acknowledgement and client routing; T15.1–T15.3 local/native/capability acceptance; T16.2 non-content state recovery. No runtime pass is inferred from architecture approval.
+- **Completed scope:** documentation and existing/owner-assisted installed-source evidence only; no application implementation or Gateway RPC. The initial 60-minute assessment and separate 30-minute source follow-up stopped within their limits. Their earlier blocker/approval-pending statements are preserved as historical evidence in the linked reports.
+- **Discovery rule:** no more discovery unless an actual implementation blocker requires a narrowly scoped resolution. Continue through approved implementation/test tasks, obtaining separate authorization for any production/runtime action.
 
-- [x] Verify the initial local environment and record simulator readiness plus unresolved physical-device/signing follow-ups in `md/development.md`. Actual phone deployment settings remain deferred, not verified.
-- **Status:** Initial verification complete. Xcode 26.3 / iOS SDK 26.2 / available iOS 26.3.1 iPhone simulator verified. The initial inventory found no connected phone or valid local signing identity; the owner subsequently confirmed successful physical installation/testing, working signing and resolution of the Developer Program agreement issue. Exact phone OS/profile lifecycle details were not independently recorded.
-- **Acceptance:** record verified Xcode/SDK and simulator availability; record actual phone/signing details when available and clearly mark anything unresolved. Phone connectivity, signing or provisioning issues must not block simulator-based development; defer final device deployment settings until verified. Do not install SDKs or alter signing identities as incidental discovery.
-- **Verify:** read-only local tool/device inventory and owner-assisted device/team selection where needed; no production access.
-- **Depends on:** plan approval only.
-- **Likely files:** `md/development.md` (small).
+**Existing Checkpoint D:** architectural direction is owner-approved. The next review is T5.1's proposed local cleanup scope; approval of D2.1 does not authorize T5.1 implementation or production access.
 
-### T2 — Define the mockable asynchronous app contract
+### T3.1 — Simplify the iOS shell
 
-- **Status:** Complete — `md/api.md` and synthetic `ios/CortanaTests/Fixtures/app-api.json` reviewed against A3/A5/A6/A8/A9. JSON parsed successfully; no runtime functionality added by T2. Build authorized through T3; use `design/Cortana_UI_Mockup.html` for the initial native visual design and stop afterward for owner review. TDD is mandatory for all new behavior; record RED/GREEN evidence and regression checks. The owner now authorizes incremental local build commits through T7; never push to GitHub without an explicit instruction.
+- [x] **Purpose:** expose one chat, New Chat, Good Morning and settings, matching the owner's approved V1 visual reference using native SwiftUI. **Owner-approved after visual review, 2026-12-21**, including documented temporary limitations.
+- **Approved visual reference (2026-12-21):** [design/Cortana-V1.png](../design/Cortana-V1.png) supersedes the earlier HTML reference for T3.1. Match layout, spacing, hierarchy, light/dark colors, artwork placement and overall appearance as closely as practical. Reuse the original diamond artwork in [assets/cortana_main.png](../assets/cortana_main.png) for the compact header and larger empty-state artwork; do not approximate it with a system diamond/gradient or extract artwork from the mockup screenshot. Preserve the supplied Home Screen icon.
+- **Acceptance:** no History tab or conversation-selection UI; preserve Markdown, credential/settings access and privacy cover. Use native accessible controls, semantic text sizing, adaptive spacing/safe areas and keyboard avoidance rather than fixed screenshot coordinates. Keep the teal user bubbles, readable assistant cards, header actions, empty-state artwork, Good Morning placement and bottom composer hierarchy consistent with the reference. The settings sheet uses native presentation and existing approved functionality; the mockup does not add new preferences or features. Do not hardcode sample conversation/calendar content, names/times or fake connection/version state. Do not recreate phone frames, status bars, Dynamic Island, home indicators, keyboard keys or other simulated iOS system controls. Use injected synthetic states only for tests/previews; no native connection, historical reload or runtime sample-message seeding.
+- **Dependencies:** D2.1 in the default sequence; the owner explicitly authorized the offline T3.1 shell first (2026-12-21), then later approved D2.1 architecturally. Preserve completed T3/T6/T7. Neither approval is native execution or production authorization.
+- **Tests/review:** RED UI presence/absence and basic composer/navigation tests; simulator build and screenshot comparison with the approved image for empty/chat, settings, dark appearance and keyboard-open states. Verify Dynamic Type/reflow and accessible action labels; use real iOS controls. Reuse existing rendering/privacy assertions and present the result for owner visual review.
+- **Likely files:** `ShellView.swift`, `ChatView.swift`, `PreviewTheme.swift`, artwork asset and focused shell/UI tests; split implementation before starting if needed to keep the change reviewable.
+- **Effort:** 0.75–1.25 hours. Stop for owner review.
+- **Implementation record:** owner accepts the current shell and temporary limitations. Final local evidence: 65/65 tests, no skips, and successful Release simulator build. See [T3.1 evidence, deviations and iPhone walkthrough](t3-1-review.md). No new physical-test result is inferred from visual approval. Native session continuation and independent outstanding-operation/New Chat behavior remain later tasks. D2.1's subsequent documentation stop does not alter T3.1 acceptance.
 
-- [x] Document conversation, message, execution and safe-error models; authenticated readiness; create/list/rename/archive/restore; message submission/status/history. Specify stable pagination, request identities, uncertain states and no passthrough fields.
-- **Acceptance:** authenticated recovery lookup by the original request identity requires no lost message body and distinguishes known execution from unknown/unresolved lookup without authorizing replay; synthetic examples cover complete and uncertain responses; exact initial input/page/rate/concurrency/time bounds are documented for local contract work, with any OpenClaw-dependent limits labeled provisional. No real session/gateway specifics are needed for mocks.
-- **Verify:** review request/state examples against the spec's A3/A5/A6/A8/A9; cover duplicate identity with same/different payload and archive during execution. Use one contract document and a compact fixture set, not generated shared packages.
-- **Depends on:** T1 for local conventions; no D1 dependency.
-- **Likely files:** `md/api.md`, `ios/CortanaTests/Fixtures/app-api.json` (small).
+### T5.1 — Remove obsolete iOS history behavior
 
-**Checkpoint C1:** verified local target and reviewable contract; no assumed live transport. Record a provisional integration-dependent detail rather than blocking mock UI work.
+- [x] **Purpose:** remove the iOS conversation library/history dependencies while preserving the approved single-chat UI, current-turn replies and execution safety. **Owner authorized T5.1a and T5.1b sequentially on 2026-12-21; both slices implemented, verified and owner-approved.** Dependencies T3.1 and D2.1 are architecturally satisfied; this does not close native runtime verification.
+- **Concrete local dependency:** `ChatState.apply` previously fetched a history page after each status result, and Debug fixtures used that reader. T5.1b replaced this with complete request-bound **local mock** results and direct in-memory fixture injection; no history reader remains. It is not backend T11.1, native adapter work, URLSession integration or a transcript store.
+- **Overall acceptance:** (1) no catalog/list/title/rename/archive/restore/search/reopen/history-page/cursor functionality or obsolete fixtures in the completed iOS slice; (2) complete current connected mock replies and original live user text remain in RAM, with stable request/reply identity and no duplicate display, and known completion/unavailable text stays distinct from uncertainty; (3) preserve T3.1 appearance/artwork, Markdown/link safety, credentials/privacy/late-response guards, recovery markers and no replay, without production/backend changes. Ordinary startup has no samples or history fetch; visual-test fixtures remain explicitly injected and excluded from normal/Release startup.
+- **Authorized review slices:** the source review shows a coupled cleanup spanning more than the original file estimate. Keep the existing T5.1 identifier as the parent, with the two sequential slices below. The owner explicitly approved both sequentially with one checkpoint after T5.1b. The owner has accepted both; T5.1 is closed. These reuse the existing review workflow and introduce no new verification gate.
 
-### T3 — Run a minimal native shell with mock conversations
+#### T5.1a — Retire the unused iOS conversation catalog (owner-approved)
 
-- **Status:** Complete — native preview built/launched on the verified iPhone simulator; 10 unit + 2 UI tests pass, no skips. Debug test build and Release build verified. Owner visual-design review approved. Physical-iPhone installation/testing and working signing are owner-confirmed; the Developer Program agreement issue is resolved. T4 is starting.
-- **Increment record:** T3a project/test scaffolding; T3b RED/GREEN in-memory list/create/select model; T3c RED/GREEN native presentation; T3d visual contrast correction and restored-source regression/build. Source organized into small view/model files; generated configuration, tests and screenshot artifacts made this larger than the original estimated file list without expanding functionality.
-- **Evidence:** [T3 review](t3-review.md), [actual commands](development.md), and `design/screenshots/`. Unit RED: 8/10 cases failed; model GREEN: 10/10. UI RED: 2/2 failed; final regression: 12/12 pass. Focused mutation: both existing selection tests caught inverted equality; correct source restored.
-- [x] Create the smallest native project and injected transport; show synthetic active conversations and create/open a new one in memory.
-- **Acceptance:** app builds and launches on the simulator; attempt owner-iPhone installation when verified signing/provisioning permits, recording any device-only blocker without blocking simulator development. Default titles and opaque identifiers need no agent call. No credentials or production connection are required.
-- **Verify:** simulator build/launch and a focused mock create/open check; record any successful physical-device install separately. After the initial native shell works, present it for an owner visual-design review before expanding its visual design; this review does not block independent discovery or server work. Record exact executable build/test commands and verified simulator destination in `md/development.md` once the project exists.
-- **Depends on:** T1–T2.
-- **Likely files:** `ios/Cortana.xcodeproj/project.pbxproj`, `ios/Cortana/CortanaApp.swift`, `ios/Cortana/AppTransport.swift`, `ios/Cortana/ConversationList.swift`, `md/development.md` (medium).
+- **Changes:** delete the unused `ConversationList.swift`; remove catalog arrays/selection/paging/rename/archive/reopen methods from `ShellModel` while retaining only the current binding, explicit local create, safe errors and display-invalidation guards. Migrate applicable shell/credential late-response assertions to the surviving create/current-binding path before retiring history-only cases. Leave transport-history/current-reply plumbing for T5.1b so this slice still builds and sends mock replies.
+- **Acceptance:** no callable shell catalog flow or old conversation list view; explicit local New Chat/current display still work; delayed work cannot restore private display after access removal. Preserve the accepted T3.1 temporary restriction on New Chat during outstanding work until T4.2. This slice alone does not claim all T5.1 history dependencies are removed.
+- **Dependencies/files:** approved T3.1/D2.1; owner authorization of this slice. Expected five files: `ios/Cortana/ConversationList.swift`, `ShellModel.swift`, `ios/CortanaTests/ShellTests.swift`, `ConversationTests.swift`, `CredentialTests.swift`. If additional behavioral/source work is required, present a narrower scope before proceeding.
+- **Testing:** inventory/migrate security and execution assertions first. Reuse existing T3.1 RED/GREEN and unchanged UI/security tests for pure removal/refactoring; do not manufacture a failing test for deleted unreachable code. Any changed behavior requires a meaningful failing test before its change. Verify explicit empty create, unavailable target, access invalidation and late-create guards; run affected unit tests, applicable UI regression and a simulator build. Record why history-only tests are retired.
+- **Effort/checkpoint:** 0.5–1 active hour, AI-assisted development including affected verification. Proceed to the authorized T5.1b after applicable regressions pass; one owner review after both.
 
-### T4 — Complete a mock asynchronous chat turn
+#### T5.1b — Remove history transport and fixture dependencies (owner-approved)
 
-- **Status:** Complete — mock chat/composer and bounded foreground polling work; atomic protected request metadata supports lost-ack recovery without content persistence. Test-first evidence: 9/9 initial chat tests RED; UI composer RED; conflict regression RED before its safety fix. Final: 23/23 tests pass, no skips; simulator Debug build verified by the test run. See `md/c3-review.md`.
+- **Changes:** supply current-operation mock results through the existing submission/known-request seam; preserve original submitted text in current display RAM. Remove `messages(...)` history reads, `refreshMessages`, historical resume/pagination/cursors, catalog/update transport members, unused page/archive/title DTO state and hardcoded historical seeds. Move the six-state Debug fixture entry to direct in-memory display injection. Update directly affected protocol test doubles and static fixtures; preserve required owner/target/recovery/security assertions.
+- **Acceptance/testing:** RED completion/recovery with zero history reads, multiple complete visible reply parts including text over 4,096 characters, matching request/target IDs, repeated status without duplicated rows, known completed/unavailable response versus retained uncertainty, and no extra submit when evidence is missing. Preserve marker-write-before-send, lost-ack/conflict/unauthorized/late-response protections and Good Morning's ordinary mock request. Keep the approved six-state visual layout, accessibility, Markdown/link and Keychain/privacy regressions. Remove tests only for retired product behavior; no coverage-count quota. Full signed iOS regression and Release simulator build pass before final T5.1 review.
+- **Dependencies/files:** T5.1a implementation/regression success and the owner’s joint authorization. Implemented area: `AppTransport.swift`, `ChatState.swift`, `ChatTypes.swift`, Debug fixture plumbing in `CortanaApp.swift`/`ShellView.swift`/`ChatView.swift`, and directly affected chat/shell/credential/UI tests/static fixture. The exact changed files and safety-test migration are recorded in the [T5.1 review](t5-1-review.md).
+- **Effort/checkpoint:** 1.5–2 active hours was the planning estimate; implementation and local checks are complete, with owner review pending. Stop before any backend/native/lifecycle implementation.
 
-- [x] Add composer, message display and execution state with completed responses and active-app status polling through the transport abstraction.
-- **Acceptance:** pending/running/completed/failed/uncertain states are visible; a request marker is durable before dispatch if needed. Closing/disconnecting before acknowledgement recovers using the original identity without resubmitting or persisting message content. Unknown lookup stays unresolved. No streaming, persistent draft queue or transcript cache.
-- **Verify:** focused state/transport tests for a successful turn, lost acknowledgement with app termination, delayed original acceptance, reconnect and uncertain outcome; manually inspect loading/error/empty states. Mock state is test data, not production storage.
-- **Depends on:** T3.
-- **Likely files:** `ios/Cortana/ChatView.swift`, `ios/Cortana/ChatState.swift`, `ios/Cortana/AppTransport.swift`, `ios/CortanaTests/ChatStateTests.swift`, `ios/Cortana/RequestRecoveryStore.swift` (medium).
+- **Parent exclusions:** no backend route/store changes; no real native agent/session/RPC, configuration, retention or cleanup; no active-ID persistence (T4.1), outstanding-operation New Chat/notice lifecycle (T4.2), native adapter (T12), native execution (T13), URLSession (T14), new dependencies or visual redesign. Existing status-copy semantics may be represented in the mock; do not implement later lifecycle screens or infrastructure.
+- **Parent effort:** approximately **2–3 active hours** was the planning estimate; the owner authorized both sequentially with one final review. Verification commands/environment reuse [development.md](development.md) and the signed [T3.1 review](t3-1-review.md); use fresh result bundle paths, no production connection and no Git publication. Verification is complete for these local slices; see the progress record below.
 
-### T5 — Browse and organize mock history
+**T5.1 progress — 2026-12-21:** T5.1a migrated retained safety assertions before deletion (43 unit tests passed), then passed 41 unit + 17 UI tests (58 total). T5.1b recorded behavioral RED evidence (3 failures/1 pass), verified three migrated request/target tests on the old transport before retiring history-only tests, then passed 42 unit tests. A focused overlapping-status RED reproduced a late-result race; the minimal original-marker guard fixed it. Final signed simulator regression: **43 unit + 17 UI = 60 passed, zero failures/skips**. Signed Release simulator build/signature verification passed; Debug fixture keys are absent. All six approved UI-state body images match the T3.1 baseline pixel-for-pixel below the system status bar; large-text layout/actions also pass. Net removal: **358 iOS source/test/fixture lines**, including **268 app-source lines**. No source dependencies/build settings/backend/native changes. See [review, file list and RED/GREEN evidence](t5-1-review.md). Owner approved both slices; T5.1 is closed. T11.1/T11.2 are now jointly authorized; stop after both for their review, before T9.1.
 
-- **Status:** Complete — snapshot paging, rename, archive/read/restore and archived-send protection are implemented against the in-memory server. All 8 new model tests and the archive UI test were RED before implementation; final full regression is 32/32 passing with no skips. See `md/c3-review.md`.
+### T11.1 — Replace fake transcript capture with current-operation replies (owner-approved)
 
-- [x] Add paged history, rename, archive, Archived Conversations and restore through the mock contract.
-- **Acceptance:** two conversations remain distinct; archived history stays readable, sending requires restore, and an accepted completion after archive remains available. Archive never calls an OpenClaw mutation.
-- **Verify:** compact fixture exercising two pages, rename, archive/restore and interleaved conversations; focus state tests on ordering/identity, not duplicating every SwiftUI rendering detail.
-- **Depends on:** T4.
-- **Likely files:** `ios/Cortana/ConversationList.swift`, `ios/Cortana/ChatState.swift`, `ios/Cortana/ArchivedConversations.swift`, `ios/Cortana/AppTransport.swift`, `ios/CortanaTests/ConversationTests.swift` (medium).
+- [x] **Purpose:** keep the local fake executable while removing execution's dependency on history publication. **Implementation complete and owner-approved.**
+- **Acceptance:** normal connected fake completion delivers complete safe current-response text in RAM. Durable verified status/references use the existing database independently of response availability. Explicit recovery fixtures cover completed-but-response-unavailable and genuinely uncertain execution with different messages; neither fabricates text, implies an external effect succeeded or repeats execution. No transcript publication/store is required.
+- **Dependencies:** D2.1; reuse T8/T10 and T11 visible-output/error lessons.
+- **Tests/review:** RED full connected result, metadata-only known completion after reply loss, pending/uncertain evidence loss and no replay. Preserve hidden-content/security cases before deleting obsolete capture assertions. Check database/log artifacts with synthetic sentinels; status persistence must succeed without transcript content.
+- **Likely files:** `server/src/executions.mjs`, `server/src/app.mjs`, execution/capture tests and fake response fixture.
+- **Effort:** 1–2 hours. Owner authorizes continuation to T11.2 after regression success; one review after both.
 
-**Checkpoint C2:** mock conversation lifecycle and durable-status UX work on the local target. Builds and focused tests pass. Discovery delays do not block T6–T7.
+### T11.2 — Remove backend history and catalog surfaces (owner-approved)
 
-### T6 — Render safe Markdown
+- [x] **Purpose:** reduce the API to current chat and operation functions. **Implementation complete and owner-approved.**
+- **Acceptance:** remove history/list/rename/archive/restore endpoints, snapshot cursors, fake transcript provider and history fixtures when no longer referenced. Preserve authenticated readiness, idempotent creation, submissions/status and every relevant validation/authentication boundary. No native/session/content deletion or destructive state cleanup.
+- **Dependencies:** T11.1 and D2.1.
+- **Tests/review:** RED removed-route/unknown-field rejection and absent-provider dependency tests; migrate overlapping security assertions before retiring history-only tests. Run affected backend regression/syntax checks. Do not replace transcript capture with another cache/store.
+- **Likely files:** `server/src/app.mjs`, `history.mjs`, `pagination.mjs`, history tests/fixtures; if removing more than five related files is necessary, split the removal before execution.
+- **Effort:** 1–1.5 hours. One owner review after T11.1/T11.2; stop before T9.1.
 
-- **Status:** Complete — native Foundation parsing + SwiftUI text/table/code rendering, inert HTML/images, and explicit HTTPS hostname confirmation. New safety tests and link UI test were RED first; the final full regression is 40/40 passing with no skips. No WebView, remote image loader or third-party package.
+**T11.1/T11.2 progress — 2026-12-21:** both implemented sequentially and subsequently owner-approved. The following preserves evidence from that completed cleanup checkpoint. T11.1 migrated two ownership/rollback assertions before removal, observed 7 behavioral RED failures/2 passes, then passed 24 focused execution/current-result/crash tests and all 60 regressions plus syntax checks. T11.2 migrated closed-route assertions, observed 5 RED failures/1 pass, passed six route checks and 36 migrated safety tests before deleting remaining obsolete files. Final regression/refactor: **49 passed, zero failed/skipped; syntax checks passed**, including complete current responses over loopback HTTP and all three real SIGKILL boundaries. At that checkpoint, exposed routes were GET health, POST fake creation, POST message and GET owner-scoped request; subsequent lifecycle work below adds active validation. No catalog/history/mutation/pagination surfaces remain. Complete visible parts over 4 MiB survive without clipping; verified completion persists independently of body availability, with no content persistence or replay. Net **329 backend lines removed**, runtime source **153 lines smaller**; all iOS files unchanged. Dormant legacy metadata columns remain solely for nondestructive compatibility. At that checkpoint, the full five-route lifecycle, active pointer/New Chat semantics and cross-kind identity protection were delegated to T9.1/T10.1; their synthetic implementation is recorded below, without new infrastructure or gates. [Detailed review, API inventory, migration matrix and actual RED/GREEN evidence](t11-1-2-review.md). Owner subsequently approved both tasks. T9.1/T10.1 are jointly authorized; stop after both for review, before T4.1.
 
-- [x] Add required Markdown formatting, including tables and code, and a confirmed system-browser HTTPS link path showing the parsed hostname.
-- **Acceptance:** no remote images, HTML execution, automatic resource loading, unsupported schemes or credential forwarding; link labels cannot disguise the confirmed destination. Select a minimal rendering approach after checking native support; justify any required dependency rather than adding a web framework by default.
-- **Verify:** one focused malicious/ordinary Markdown fixture plus link-policy tests and manual formatting checks (A10); observe no automatic external requests.
-- **Depends on:** T4; can follow T5 in one working sequence.
-- **Likely files:** `ios/Cortana/MarkdownView.swift`, `ios/Cortana/ExternalLinkPolicy.swift`, `ios/Cortana/ChatView.swift`, `ios/CortanaTests/MarkdownSafetyTests.swift` (medium).
+### T9.1 — Implement the single active-session lifecycle with a fake (owner-approved)
 
-### T7 — Add manual credentials and native privacy behavior
+- [x] **Purpose:** replace catalog metadata with a protected active binding and safe New Chat transition. **Implementation complete and owner-approved.**
+- **Acceptance:** fixed-owner opaque active ID resumes without messages; explicit creation verifies a fresh fake target before switching; duplicate/stale/uncertain creation never creates extra sessions or replaces a newer binding. Old native-target associations needed by operations remain; no automatic reset or replacement on unavailable context.
+- **Dependencies:** T11.2 and D2.1; reuse protected SQLite/transactions/idempotent create from T9.
+- **Tests/review:** RED first-use/resume, duplicate create, concurrent/late create, transaction failure and unavailable-target cases. Retain old-operation references across transitions. Choose the smallest schema adjustment; do not build a migration framework or touch native SQLite.
+- **Likely files:** `server/src/store.mjs`, `app.mjs`, lifecycle/conversation tests and a controlled fake factory.
+- **Effort:** 1.5–2 hours. T9.1/T10.1 are jointly authorized; regress after each, one owner review after both.
 
-- **Status:** Complete — device-only unlocked Keychain, manual credential controls, privacy/access clearing with late-response guards, opaque native lifecycle cover and ordinary-path Good Morning preview. All 11 new unit cases and both new UI flows were RED before implementation. Final signed simulator regression: 53/53 pass, no skips; final Release build succeeds. See `md/c3-review.md` for fixes, evidence and review artifacts.
+### T10.1 — Make operation tracking independent of the active chat (owner-approved)
 
-- [x] Add manual credential settings backed by device-only, unlocked Keychain access; clear private display state on credential removal/authentication failure; obscure app-switcher content.
-- **Acceptance:** no custom lock, plaintext credential preferences, persistent HTTP transcript cache, or transcript logging; use native labels/text scaling and light/dark appearance. Add the Good Morning control through the ordinary mock message path, clearly marked until its live request is verified.
-- **Verify:** focused Keychain/error-state tests and manual snapshot, appearance, large-text and settings checks. No formal VoiceOver audit. Inspect app-managed storage/log settings rather than building an instrumentation platform.
-- **Depends on:** T5–T6.
-- **Likely files:** `ios/Cortana/CredentialStore.swift`, `ios/Cortana/SettingsView.swift`, `ios/Cortana/CortanaApp.swift`, `ios/Cortana/ChatView.swift`, `ios/CortanaTests/CredentialTests.swift` (medium).
+- [x] **Purpose:** preserve safety when New Chat changes the active pointer. **Implementation complete and owner-approved.**
+- **Acceptance:** owner/request lookup recovers persisted observed status independently of active chat and reply text. Store verified status and dedup facts in the existing API database. New Chat cannot cancel, retarget, abandon or resubmit prior work; stale new submissions fail while accepted same-identity requests stay deduplicated. Missing evidence stays tracked/uncertain; reply loss alone does not turn verified completion into uncertainty. No history-browsing API.
+- **Dependencies:** T9.1 and T11.1; reuse T10 identity/conflict/uncertainty rules.
+- **Tests/review:** RED change-active-during-pending/running/uncertain, same-ID conflict, foreign/stale target and late-completion isolation tests with fake call counts. Verify bounded global/per-session concurrency without losing tracking.
+- **Likely files:** `server/src/executions.mjs`, `app.mjs`, execution/boundary tests and one existing helper if needed.
+- **Effort:** 1.5–2 hours. T9.1/T10.1 are jointly authorized; regress after each, one owner review after both.
 
-**Checkpoint C3 — accepted by the owner:** T4–T7 are complete. The owner reports completing the physical-iPhone walkthrough and explicitly approves C3. This is owner-reported device evidence, separate from the agent-run signed simulator suite: 46 unit + 7 UI tests pass (53 total), no skips, and signed Release build succeeds. No exact device test count or additional OS/model details were supplied. See [C3 review](c3-review.md) and [development evidence](development.md). Acceptance covers the mock client checkpoint; it does not establish live integration readiness. **Do not begin T8.**
+**T9.1/T10.1 progress — 2026-12-21:** implemented sequentially and subsequently owner-approved. T9.1 observed eight lifecycle RED failures, then passed those tests and 57 migrated regressions. A metadata-bound RED was fixed; its final regression before T10.1 passed **61 tests**, zero failures/skips, plus syntax. T10.1 observed **6 RED failures/1 pass**, then seven focused GREEN passes. Retained crash tests exposed occupancy/availability precedence; separate observed RED tests pinned queued physical identity and protected completed creation ownership. Hardened focused regression passed 24 tests. Final regression/refactor including concurrent HTTP duplicates, legacy metadata preservation and all **six actual SIGKILL boundaries: 72 passed, zero failed/cancelled/skipped; syntax checks passed**. One active pointer/owner and durable creation operations now reside in the existing database; exact New Chat replays never create again, stale/fresh old-target requests fail, known old operations remain recoverable and uncertain work never auto-replays. All five approved API routes are present in the synthetic mock. Original session records and iOS files are unchanged. Default fake records are RAM-only; retained-provider tests model an independent native service, and fake-record loss honestly returns unavailable. Actual native expected-session/response/policy verification and iOS opaque-ID persistence/status-notice routing remain their existing tasks. See [plain-English behavior, endpoint inventory, metadata, test evidence and limitations](t9-1-t10-1-review.md). Owner subsequently approved both tasks. T4.1/T4.2 are now jointly authorized; stop after both, before T12.1.
 
-## Tasks: discovery and local server workstream
+**Existing S1 follow-up review:** local API supports the reduced lifecycle and independent operation safety; no native connection. Earlier S1 acceptance is preserved, not reused as proof of these new behaviors.
 
-### D1 — Inspect installed interfaces without changing production
+### T4.1 — Resume an opaque active ID with an empty display (implemented; owner review pending)
 
-- [ ] Perform specification Gate A using installed docs/help and narrowly scoped read-only inspection; identify applicable prior accepted infrastructure/plugin evidence.
-- **Acceptance:** document actual Cortana/session binding, policy provenance, completed-response/history/recovery capabilities and limits, service authority and relevant route constraints. No turns, sessions, synthetic writes, restarts or configuration changes. Mark unproven properties explicitly.
-- **Verify:** sanitized capability/evidence table with source/version and unresolved properties. Do not export tokens, config secrets or private transcripts; if safe read-only access is unavailable, report the blocker while client work continues.
-- **Status:** Started alongside T1; installed-interface inspection remains outstanding after service-account sudo required a password. The owner will execute the [read-only discovery packet](d1-discovery-commands.md) manually on Lume and return sanitized results. No packet commands have been executed by the agent. Gate A remains unpassed; see [discovery evidence](openclaw-discovery.md).
-- **Depends on:** plan approval only; independent of T1–T7.
-- **Likely files:** `md/openclaw-discovery.md` (small).
+- [ ] **Purpose:** preserve context selection across process lifetime without persisting/reloading messages. **Implementation and local verification complete; checkbox awaits owner acceptance.**
+- **Acceptance:** persist only the scoped opaque active ID plus existing necessary safety markers/credentials. Relaunch resumes the same binding with an empty display; background/lock does not intentionally clear a live display. Missing/expired binding requires disclosure and explicit New Chat.
+- **Dependencies:** T5.1, T9.1 and D2.1; existing T4/T7 safety components.
+- **Tests/review:** RED reconstructed-client/empty-display/no-history-request, background/lock, owner/server scope and expired-binding tests. Inspect synthetic app-created storage/caches. Keep known-operation recovery separate from message reload.
+- **Likely files:** `ShellModel.swift`, `ChatState.swift`, `RequestRecoveryStore.swift`, chat/shell tests (use existing storage abstraction where practical).
+- **Effort:** 1–1.5 hours. Stop for owner review.
 
-### D2 — Resolve the integration and persistence design
+### T4.2 — Confirm New Chat and route outstanding outcomes (implemented; owner review pending)
 
-- [ ] Select supported transport/runtime and least practical service identity; finalize owner/session mapping, durable execution state, numeric contract limits, and the history source. Review existing backup coverage for this state.
-- **Acceptance:** Gate A findings support the proposed boundary, or live work stops. Gate B either confirms complete durable supported history or produces a separate protected-transcript design for owner approval before that store is implemented. Identify backup gaps and necessary changes only; do not build another backup system.
-- **Verify:** compare chosen design with A1/A4/A5/A8/A13; document which claims need controlled tests and which existing evidence applies. If history is unresolved, keep subsequent transcript/live tasks conditional rather than silently weakening durability.
-- **Depends on:** D1 and T2.
-- **Likely files:** `md/integration-design.md`, `md/api.md`, `md/recovery.md` (medium).
+- [ ] **Purpose:** allow a fresh chat without losing an earlier operation. **Implementation and local verification complete; checkbox awaits owner acceptance.**
+- **Acceptance:** pending/running/uncertain work prompts a may-still-complete confirmation; declining changes nothing. Switch only after verified creation. Track old work independently. Use one contextual warning when evidence is inconclusive: “I couldn't confirm your request. If you asked me to make a change, please verify it before trying again.” Persist its scoped non-content acknowledgement so the same warning does not return on subsequent launches. Remove persistent banners, counters, manual status controls, expandable notifications and standalone Completed labels. Reconcile automatically, including ambiguous New Chat; verified older outcomes reconcile silently. Completion must not imply an external change succeeded. No old reply enters a new chat or history screen.
+- **Dependencies:** T4.1 and T10.1.
+- **Tests/review:** RED confirmation/cancel, late completion, relaunch marker recovery, multiple outstanding IDs, durable warning acknowledgement/legacy decoding/write failure/owner scope, automatic reconciliation, no replay and no cross-chat injection. Include missing text with known status and missing evidence with retained tracking; neither triggers resend. No OS push/background infrastructure.
+- **Likely files:** `ShellModel.swift`, `ChatState.swift`, `ChatView.swift`/shell notice presentation, chat/UI tests; split presentation from state if necessary to stay focused.
+- **Effort:** 1–1.5 hours. Stop for owner review, including the revised lifecycle UI.
 
-**Checkpoint D:** read-only findings and design are recorded; security gates and any transcript-design approval are explicit. No production modification or live execution has occurred.
+**T4.1/T4.2 progress — 2026-12-21:** implemented sequentially using Red → Green → Refactor. T4.1 observed six RED failures plus a startup-race RED, then **68 signed simulator regressions passed** before T4.2 began. T4.2 observed four RED failures/one pass, then 56 unit GREEN passes. Additional observed RED cases protected verified completion from local cleanup errors and recovered old-operation markers during interrupted New Chat. Final refactor regression: **60 unit + 23 UI = 83 passed, zero failed/skipped**; signed Release simulator build/signature verification passed, with test-only launch keys absent. Eight new-state screenshots and physical-iPhone instructions are in the [owner review](t4-1-t4-2-review.md). Opaque active-ID/creation-intent persistence, empty relaunch display, RAM foreground continuity, explicit unavailable/outstanding confirmation and independent old-operation notices are implemented against the local synthetic transport. No native/live continuation or durable remote recovery is inferred. No backend, project signing, credential/privacy, Markdown/link, theme or Settings changes; original artwork is unchanged. **Stop for the single owner visual/physical review after both. T12.1 remains unstarted.**
 
-### T8 — Run an authenticated local API with a fake adapter
+### T12.1 — Implement the device-only native adapter boundary
 
-- [ ] Establish the independent server runtime/build/test commands, minimal loopback server and authenticated readiness. Implement manual credential validation/revocation against the fixed owner, with safe errors/logging and bounded requests.
-- **Acceptance:** synthetic credential rotation preserves owner identity; unauthorized/revoked requests fail; app token and gateway/alarm credentials remain separate. No production secrets or live OpenClaw calls are needed.
-- **Verify:** focused authentication/schema/limit tests; capture exact executable local-run/test/check commands in `md/development.md`. Review least-authority state/secret paths.
-- **Depends on:** D2 for runtime and finalized local contract; no live adapter.
-- **Likely files:** `server/<build-manifest>`, `server/src/app.<ext>`, `server/src/auth.<ext>`, `server/tests/auth_test.<ext>`, `md/development.md` (medium; substitute chosen runtime paths after D2).
+- [ ] **Purpose:** reuse the verified SDK/authentication path behind a narrow injectable adapter.
+- **Acceptance:** request exactly operator.write; preserve protocol/role/grant validation and only previously approved documented inherited metadata without independent authority. Protect server-only identity/token with owner-only directories/files (0700/0600), validate any replacement before persistence and prohibit shared/alternate credential fallback. Closed method/parameter construction; unauthenticated/manipulated owner/agent/session/method/policy input produces **zero upstream dispatches** at the actual API/adapter seam. No default live mode in tests/CLI.
+- **Dependencies:** D2.1 supported contract, T10.1; preserve Gate 1 closure/limitations.
+- **Tests/review:** RED strict grant/transport errors and actual seam call-count tests, including Discord/unrelated targets and malicious output-directed routing. Reuse requester validation/evidence without connecting or rotating credentials. Installed methods must not be inferred solely from the older SDK.
+- **Likely files:** a focused `server/src/openclaw_adapter.mjs`, adapter tests and existing API validation/factory wiring (roughly 3–5 files).
+- **Effort:** 1.5–2 hours. Stop for owner review.
 
-### T9 — Persist conversation lifecycle metadata
+### T12.2 — Bind native creation and active-session continuation
 
-- [ ] Implement fixed-owner conversation creation, active/archived pagination, rename, archive and restore against protected app metadata, using synthetic session bindings locally.
-- **Acceptance:** metadata survives service restart; IDs remain owner/app scoped; archive affects metadata only; Shared Knowledge, alarm state and OpenClaw internal stores are not edited.
-- **Verify:** lifecycle, pagination and manipulated-ID tests using two synthetic conversations and restart/reopen of local state. Check transaction failure behavior on relevant boundaries.
-- **Depends on:** T8.
-- **Likely files:** `server/src/store.<ext>`, `server/src/conversations.<ext>`, `server/tests/conversations_test.<ext>`, `server/tests/store_test.<ext>` (medium).
+- [ ] **Purpose:** connect the verified lifecycle abstraction to supported native creation/resumption.
+- **Acceptance:** canonical key/ID/Cortana validation and one creation outcome per intent, with no fallback or modification of old sessions. Use supported backend `agent` with server-owned `expectedExistingSessionId` and verified lifecycle revision when available. A missing/replaced target must fail closed at native submission without another create. Preserve first-message initialization; no hidden initialization turns, policy overrides or maintenance calls.
+- **Dependencies:** T12.1 and T9.1.
+- **Tests/review:** RED creation/resolve, stale/ambiguous/unauthorized target cases and a target changed between lookup and guarded submission. Assert fixed key/physical ID/backend guard, no fallback creation and no delete/reset/archive calls. Reuse Gate 1 create evidence and installed guard source; no new live call here.
+- **Likely files:** adapter/lifecycle module, lifecycle tests and existing factory integration (3–5 files).
+- **Effort:** 1.5–2 hours. Stop for owner review.
 
-### T10 — Track asynchronous executions durably with a fake agent
+### T12.3 — Project complete visible current-turn output
 
-- [ ] Persist request identities, acceptance and execution status; reject same-conversation overlap; recover pending/completed/uncertain state through authenticated API operations.
-- **Acceptance:** authenticated lookup by original request identity works before the client knows a server execution ID; an unknown lookup cannot authorize replay. Same identity/same payload never repeats execution; changed payload conflicts; restart around dispatch leaves a recoverable or explicit uncertain result, not an automatic retry. No speculative claims of exactly-once tool effects.
-- **Verify:** focused duplicate/concurrency tests and fault injection at acceptance, dispatch and completion persistence; ensure logs exclude payload contents. Fake-agent call counts verify duplicate suppression.
-- **Depends on:** T9.
-- **Likely files:** `server/src/executions.<ext>`, `server/src/store.<ext>`, `server/src/app.<ext>`, `server/tests/executions_test.<ext>`, `server/tests/recovery_test.<ext>` (medium).
+- [ ] **Purpose:** obtain only the supported response belonging to the exact accepted operation.
+- **Acceptance:** complete visible normal connected text from the full `agent` result, including all genuine terminal parts in order; stable original-operation association and explicit output failure/oversize handling. Exclude reasoning, prompts, tool payloads, unrelated runs and synthetic success. A capped terminal snapshot is never a complete response. Recovery may omit an unavailable full body and retain verified status; no history reader or content persistence is required.
+- **Dependencies:** T12.2 and D2.1's supported response source.
+- **Tests/review:** RED connected text longer than 4,096 characters, multiple visible parts, hidden/mixed/incorrect-run/oversized data, capped snapshots and missing recovery text. Assert complete connected delivery, rejection of snapshots as full bodies and safe status-only recovery. Reuse rendering/source evidence. If a concrete safe-output blocker arises, stop for scoped review; no historical research, store, plugin or patch workaround.
+- **Likely files:** adapter/current-response projector, adapter output tests and synthetic fixture (3–5 files).
+- **Effort:** 1.5–2 hours. Stop for owner review.
 
-**Checkpoint S1:** local authenticated metadata/execution API survives focused restart tests with synthetic data; exact runtime commands are recorded. No production adapter yet.
+### T13.1 — Connect native message execution to durable identity
 
-### T11 — Implement the approved visible-history path locally
+- [ ] **Purpose:** execute the accepted current request once while recording only safety metadata.
+- **Acceptance:** persist acceptance, server-owned native run/target identity, verified execution status and dedup facts in the existing API database. Distinguish verified turn completion from reply availability and external side-effect success. Normal connected reply completeness is still required; disconnected body recovery is best effort. Ambiguous dispatch stays tracked/uncertain without replay; New Chat does not move the operation.
+- **Dependencies:** T12.3 and T10.1.
+- **Tests/review:** RED acceptance/identity-before-dispatch, receipt/target mismatch, duplicate/conflicting UUID and state-write failures with exact native-call counts. Verify status survives reply loss/reconstruction of the service from its existing database, with no transcript text and no false effect-success claim. No exactly-once effects or new queue.
+- **Likely files:** `server/src/executions.mjs`, adapter, execution/adapter tests and one existing fault helper if needed.
+- **Effort:** 1.5–2 hours. Stop for owner review.
 
-- [ ] Add the history abstraction and stable message pagination. Use a fake supported-history provider locally; implement a separate transcript store only if Gate B approved that design.
-- **Acceptance:** original user/visible assistant messages remain complete and ordered; internal/tool/system content is excluded. Persistence relationships support archive, restart and backup recovery without writing personal knowledge.
-- **Verify:** compact fixture spanning pages, simulated compaction and restarted providers; if an approved transcript store is needed, test its capture/recovery boundaries. Split that conditional store work into focused subtasks before execution if it exceeds five files.
-- **Depends on:** T10, D2 and any required transcript-store approval.
-- **Likely files:** `server/src/history.<ext>`, `server/src/executions.<ext>`, `server/tests/history_test.<ext>`, `server/tests/fixtures/history.json` (medium; conditional store paths follow its approved design).
+### T13.2 — Implement essential interrupted-request reconciliation
 
-## Tasks: converge on the live integration
+- [ ] **Purpose:** meet narrowed Gate 3 without reconstructing old chats.
+- **Acceptance:** recover persisted observed status by original request identity; recover the original full response only best effort. Native wait/cache/audit absence is not proof of failure/non-execution. Accepted inconclusive cases retain uncertainty, tracking and dedup protection without automatic resubmission. Verified completion with no reply stays distinct internally and may use a current-chat unavailable-response message; it never claims an external side effect or emits routine older-chat completion notices. Prior-chat recovery stays independent of active chat.
+- **Dependencies:** T13.1.
+- **Tests/review:** RED lost app/native acknowledgement, delayed original request, native cache expiry/lost evidence, backend crash near dispatch/completion and stale restored metadata. Assert stable native identity lookup without body/resend, durable known status despite body loss, acknowledged contextual warning presentation and accepted inconclusive states. Reuse crash helpers and observed source facts; no forced Gateway restart/compaction or universal terminal/text-recovery guarantee.
+- **Likely files:** execution/recovery logic, existing recovery tests/helper and adapter status fake (3–5 files).
+- **Effort:** 1.5–2 hours. Stop for owner review.
 
-### T12 — Implement the constrained Cortana binding
+### T14 — Connect the native client through URLSession
 
-- [ ] Implement the verified OpenClaw adapter's session creation/binding, initialization and supported history retrieval; keep it behind the same narrow interface as the fake.
-- **Acceptance:** server-selected Cortana identity and app-session namespace cannot be overridden by input; Discord/other-agent IDs fail; existing initialization and policy are preserved. No generic RPC/tool route is exposed.
-- **Verify:** adapter tests using synthetic recorded protocol shapes, not private transcripts. Actual production calls wait for T15 authorization. Interface facts come from D1, not unrelated release documentation.
-- **Depends on:** D2, T11, passed Gate A and applicable Gate B decision/approval.
-- **Likely files:** `server/src/openclaw_adapter.<ext>`, `server/src/history.<ext>`, `server/tests/adapter_scope_test.<ext>`, `server/tests/adapter_history_test.<ext>` (medium).
+- [ ] **Purpose:** replace injected mock calls with the narrow revised API while preserving the mock for tests.
+- **Acceptance:** authenticated trusted-TLS calls, no disk response cache, bounded current-response decoding, original request-marker recovery and active-ID resume. Good Morning uses ordinary execution. Late prior-chat results reconcile silently or produce one unacknowledged contextual uncertainty warning, never message injection; no history/list requests or TLS bypass.
+- **Dependencies:** T4.2, T13.2 and D2.1.
+- **Tests/review:** RED URLProtocol-injected schema/auth/recovery cases, complete connected text beyond 4,096 characters, completion-without-body versus uncertain status and original-target reconciliation and durable warning acknowledgement. Verify credential/owner scope, no disk content cache and no POST retry after unknown acknowledgement. Build simulator; no live defaults or installation yet.
+- **Likely files:** `URLSessionTransport.swift`, `AppTransport.swift`, client composition/state and focused transport tests (3–5 files).
+- **Effort:** 1.5–2 hours. Stop for owner review; split model wiring if the task exceeds a focused session.
 
-### T13 — Connect completed execution and recovery semantics
+### T15.1 — Verify local end-to-end lifecycle and safety
 
-- [ ] Connect durable execution tracking to supported dispatch/status/history mechanisms, explicitly retaining uncertainty where dispatch outcome cannot be reconciled.
-- **Acceptance:** accepted work is not tied to an iPhone connection; completed replies exclude internal output; restarts reconcile supported execution identities without repeating writes. Good Morning uses the verified conversational request, not the alarm endpoint.
-- **Verify:** adapter boundary fault tests and synthetic initialization/completion/error shapes; identify the minimal remaining live checks. No live tool effects are triggered as part of local verification.
-- **Depends on:** T12.
-- **Likely files:** `server/src/openclaw_adapter.<ext>`, `server/src/executions.<ext>`, `server/tests/adapter_execution_test.<ext>`, `md/integration-design.md` (medium).
+- [ ] **Purpose:** demonstrate the revised app/API together before any native effects.
+- **Acceptance:** one chat/follow-up with complete connected text, empty-display relaunch, confirmed New Chat during outstanding fake work, internal completion/unavailable versus uncertainty separation and a single contextual warning that stays acknowledged across launches, no false side-effect confirmation and no duplicate execution. Verify status/dedup persisted in the existing database, no transcript content on disk and no removed routes.
+- **Dependencies:** T14, T3.1/T5.1 and all local lifecycle/recovery tasks.
+- **Tests/review:** focused integrated client/API tests and existing private temporary-state HTTP smoke infrastructure. Use injected networking or a trusted development endpoint, not weakened production TLS. Reuse earlier component tests instead of rerunning every unchanged scenario.
+- **Likely files:** focused integration tests/fixtures, existing smoke helper if reusable and acceptance/development evidence (about 2–5 files).
+- **Effort:** 1–1.5 hours. Stop for owner review.
 
-### T14 — Connect the native app to the local API
+**Existing Checkpoint I:** reduced local app/API and actual adapter seam tests are reviewable; essential Gate 3 offline failure handling has evidence. Present the exact minimum native runtime packet next. No live result is implied.
 
-- [ ] Implement URLSession transport with authenticated calls, trusted TLS, bounded decoding, no disk transcript cache, and active-app status recovery, including pre-acknowledgement request markers and body-free identity lookup. Keep mock mode available for tests.
-- **Acceptance:** synthetic local end-to-end conversation/archive/recovery and credential replacement match the contract; no automatic uncertain resubmission, credential-bearing errors, or persisted transcripts. Do not add a TLS bypass to make local testing convenient; use transport-level tests or a properly trusted development endpoint.
-- **Verify:** focused URLSession tests and one local synthetic client/API walkthrough covering two conversations and a lost connection; verify Good Morning follows ordinary execution handling.
-- **Depends on:** T7 and T11; independent of T12–T13 for local fake-server checks.
-- **Likely files:** `ios/Cortana/URLSessionTransport.swift`, `ios/Cortana/AppTransport.swift`, `ios/Cortana/ChatState.swift`, `ios/CortanaTests/TransportTests.swift`, `md/development.md` (medium).
+### T15.2 — Verify current-turn native fit under a separate approved packet
 
-**Checkpoint I:** local app/API integration works; adapter code has passed narrow automated boundary tests. Gate A/B evidence is recorded. No new production service or routing has been installed.
+- [ ] **Purpose:** obtain only missing native current-turn, continuation/New Chat and essential recovery evidence.
+- **Acceptance:** separately approved device-only calls demonstrate complete normal connected visible output, guarded same-session follow-up and fail-closed missing/replaced target behavior, explicit fresh New Chat and execution status readback independent of full reply text. Verify best-effort full reply recovery or contextual unavailable-response feedback with internal status separation; inconclusive cases remain uncertain/no replay. Preserve policy/init and hidden-content exclusion. No history, archival or retention investigation.
+- **Dependencies:** Checkpoint I and **separate owner approval of exact methods, synthetic text, effects and stop conditions**. D2.1 is architecturally approved; only a concrete implementation blocker can justify a narrowly approved earlier feasibility subset. Reuse its result; no additional discovery by default.
+- **Tests/review:** reuse identity/SDK/credential and Gate 1 permission evidence. Make the minimum representative calls; ordinary first-message initialization/tool effects must be disclosed in the packet, not assumed harmless from a prompt. No shared auth, retries of uncertain creation/execution, privilege escalation, private transcript browsing, forced restarts or compaction. Retain native synthetic sessions for owner-directed disposition.
+- **Likely files:** a narrowly prepared requester/test packet and acceptance evidence; reuse temporary tooling before adding a harness (2–4 files).
+- **Effort:** 1–2 active hours, excluding owner/network/model waits. Stop on unexpected/ambiguous results and report; do not expand discovery indefinitely.
 
-### T15 — Verify the live adapter under an agreed test plan
+### T15.3 — Confirm existing capabilities through the new boundary
 
-- [ ] Present the minimal live test actions, synthetic records, expected effects and cleanup for owner authorization; then verify app-specific session isolation, initialization, history and recovery through the selected interface without publicly deploying the service.
-- **Acceptance:** new app boundary is proven with representative read and authorized calendar/knowledge write interactions; retain full visible history and no duplicate effects. Reuse accepted plugin evidence for unchanged rules rather than rerunning complete plugin suites. Unproven critical properties block exposure.
-- **Verify:** approved synthetic test results and scoped negative tests; execute representative writes only when authorized and verify cleanup/readback. Compaction or restart testing on production requires explicit inclusion; use isolated tests/prior evidence where valid, and identify remaining gaps honestly.
-- **Depends on:** T13–T14 and owner approval of live actions. No public/private routing deployment is implied.
-- **Likely files:** `md/live-test-plan.md`, `md/acceptance.md`, plus up to three directly affected adapter/test files if findings require fixes (medium).
+- [ ] **Purpose:** verify the changed integration preserves Cortana's established capabilities and authorization.
+- **Acceptance:** preserve initialization, Good Morning, calendar/personal/Shared Knowledge restrictions, confirmation/readback and no duplicate consequential effect. Existing Discord/alarm routes and schedules stay unchanged; no alarm/briefing job is forced.
+- **Dependencies:** T15.2, applicable existing plugin evidence and separate owner-approved effects packet.
+- **Tests/review:** reuse accepted calendar/knowledge/plugin results. Add only representative new-boundary interactions needed by SPEC A12; authorize synthetic writes/readback/allowed cleanup explicitly if necessary, rather than rerunning complete suites. Prompts/labels are not authorization tests. Record any capability that cannot be established.
+- **Likely files:** focused live-test/acceptance records and at most directly affected adapter tests if evidence requires a fix (1–4 files).
+- **Effort:** 0.75–1.25 hours of active work. Stop for owner review; a fix is a separately reviewed task, not bundled into live testing.
 
-### T16 — Prepare the deployment and recovery packet
+### T16.1 — Prepare deployment and rollback
 
-- [ ] Prepare a separately managed service definition, protected state/secret paths, staging/rollback instructions, surgical Serve route change and manual credential procedure. Include new state in existing backup coverage and rehearse synthetic restore in isolation.
-- **Acceptance:** preserve root/alarm routing and all current restrictions; document necessary service-account authority and actual backup gaps. Packet shows exact proposed production actions and how to reverse only this integration. No production configuration is applied yet.
-- **Verify:** local service/config validation where possible, review installed Serve behavior from D1/D2, and isolated restore of history/archive/owner/execution relationships using the applicable existing mechanism. Reuse existing restore evidence only where it actually covers the new state.
-- **Depends on:** T15 and the persistence decisions from D2/T11.
-- **Likely files:** `server/deploy/cortana-app.service`, `md/deployment.md`, `md/recovery.md`, `md/acceptance.md` (medium).
+- [ ] **Purpose:** prepare one separate app service on existing Lume infrastructure.
+- **Acceptance:** restricted OS account, protected device/app credentials and non-content state, loopback service, trusted private HTTPS and a surgical app route that preserves root/alarm behavior. Package the existing verified SDK/runtime appropriately. No retention/authentication-mode/policy change, new infrastructure or public exposure.
+- **Dependencies:** T15.3 and existing operational facts; refresh only stale deployment-specific details.
+- **Tests/review:** local service/config/package validation and exact proposed production commands/route diff, secret provisioning/reissuance and rollback. Do not print existing environment/credentials or reset Serve. No service installation/restart now.
+- **Likely files:** `server/deploy/cortana-app.service`, `md/deployment.md`, `md/recovery.md` and relevant packaging/check script only if necessary (3–5 files).
+- **Effort:** 1–1.5 hours. Stop for owner review.
 
-**Checkpoint P:** present the concrete deployment/rollback packet and scoped regression checks. Wait for owner approval before production installation, routing changes, service actions or further live effects.
+### T16.2 — Verify recovery of minimum non-content application state
 
-### T17 — Deploy the private app service as approved
+- [ ] **Purpose:** protect active binding and execution/idempotency relationships using existing backup practice.
+- **Acceptance:** identify consistent coverage/protection for app metadata and credential recovery/reissuance; demonstrate isolated synthetic restore or explicit safe uncertainty from stale state without replay. No app transcript backup, native-history reconstruction, separate platform or formal RPO/RTO requirement.
+- **Dependencies:** T16.1 and relevant existing backup facts. Unknown native transcript coverage and the skipped November VM restore are not substituted for app-state recovery evidence.
+- **Tests/review:** separately approve any required operational/backup access or restore action; use existing mechanism and isolated temporary location, never overwrite production. Reuse existing state/recovery tests, verify original-operation associations and note material gaps. Do not back up private content into the repository.
+- **Likely files:** non-content recovery fixture/test, `md/recovery.md`, deployment/acceptance evidence (2–5 files).
+- **Effort:** 0.75–1.25 active hours, excluding backup-access waits. Stop for owner review.
 
-- [ ] Apply only the approved service/state/credential/Serve changes, leaving the existing alarm service and agent policies untouched.
-- **Acceptance:** new service is loopback-only behind authenticated private HTTPS; unsupported routes and unwanted access fail. Existing root/alarm path behavior remains unchanged under a non-delivering approved regression check.
-- **Verify:** new-service readiness/authentication/isolation, approved route-diff checks, and service recovery checks. Reuse accepted tailnet/network/plugin evidence where unchanged; no broad security audit, forced briefing or unrelated job run.
-- **Depends on:** T16 and explicit deployment approval.
-- **Likely files:** `md/deployment.md`, `md/acceptance.md`; production files only as enumerated in the approved packet (small repository change).
+**Existing Checkpoint P:** owner reviews the concrete deployment/state/credential/routing/rollback packet and applicable safety evidence. Production actions require their own explicit approval; no missing critical boundary/recovery issue is waived by the estimate.
 
-### T18 — Complete proportionate device acceptance and handover
+### T17 — Deploy the private service as specifically approved
 
-- [ ] Verify the actual iPhone over Wi-Fi/cellular, credential lifecycle, archive/restore and reconnect recovery against the deployed app service. Record outstanding limitations and manual operating/recovery steps.
-- **Acceptance:** A1–A14 each have a concise applicable result or justified reused evidence; no critical new-boundary gap is hidden by mocks. New-service reboot behavior is demonstrated under the agreed plan or covered by applicable accepted evidence; no unrelated infrastructure retesting. No streaming or formal VoiceOver gate.
-- **Verify:** one focused owner walkthrough plus relevant automated test totals, local build/install evidence, synthetic backup/restore evidence and targeted regression results. Do not repeat tests that already passed unless changed behavior or a failure warrants it.
-- **Depends on:** T17 and authorization for any remaining live/reboot/device actions.
-- **Likely files:** `md/acceptance.md`, `md/development.md`, `md/deployment.md`, `md/recovery.md` (medium).
+- [ ] **Purpose:** install the prepared service on the existing VM without altering Cortana or alarm infrastructure.
+- **Acceptance:** apply only approved account/credential/state/service/Serve actions; authenticate all app routes, reject removed/generic endpoints, preserve existing private routing and integrations. No native maintenance change or blanket admin service-account authority.
+- **Dependencies:** Checkpoint P and explicit owner approval of actual commands/effects.
+- **Tests/review:** scoped readiness/authentication/isolation, approved restart/recovery and non-delivering route regression. Use protected provisioning; do not expose/reuse alarm secrets or force scheduled work. Record rollback/limitations.
+- **Likely files:** deployment/acceptance records; production paths only as enumerated in the approved packet (small).
+- **Effort:** 0.75–1.25 active hours. Stop for owner review.
 
-**Checkpoint complete:** present acceptance results, actual installation/provisioning lifecycle, manual credential/recovery procedures and known limitations. The owner decides whether V1 is accepted; deferred roadmap work does not start automatically.
+### T18 — Physical iPhone acceptance and handover
 
-## Evidence and test scope
+- [ ] **Purpose:** confirm a working private live app on the owner's actual iPhone.
+- **Acceptance:** Wi-Fi/cellular complete connected chat/follow-up, lock/background/resume, terminated-process empty display with retained context, unavailable-session disclosure and confirmed New Chat. Distinguish verified completion without original text from uncertain execution; no effect-success inference, lost tracking or replay. Confirm credentials, privacy, Markdown/links, artwork/icon and Good Morning; no history screen or transcript-recovery guarantee.
+- **Dependencies:** T17, current device installation/signing and owner approval of any remaining real effects.
+- **Tests/review:** one focused walkthrough against SPEC A1–A14 with applicable reused evidence. Reuse known signing/installation and infrastructure evidence unless changed; verify device-only privacy and new-service recovery as necessary under the agreed packet. No full plugin requalification or unapproved restart/job run.
+- **Likely files:** `md/acceptance.md`, `md/development.md`, deployment/recovery handover notes (2–4 files).
+- **Effort:** 1–2 active hours, excluding owner availability/device installation waits. Stop for final owner acceptance.
 
-| Evidence | New work to demonstrate | Reuse where applicable |
-|---|---|---|
-| App (A2/A3/A7/A9–A11) | Actual target install, mock/local/live core flows, Keychain/privacy, safe Markdown, recovery UX | Native platform behavior; no custom accessibility certification |
-| Boundary (A1/A5/A6/A8/A12) | Auth/owner/session scope, durable identity, uncertainty/no replay, affected authorization path | Existing calendar/knowledge rules and accepted plugin tests |
-| History/recovery (A4/A13) | Complete visible history through chosen source, new state coverage and synthetic restore | Existing backup tooling and applicable recovery evidence |
-| Deployment (A14) | New service/routing/recovery and affected root/alarm behavior | Existing tailnet isolation, gateway/alarm schedules and unchanged infrastructure acceptance |
+## Effort and working-live milestones
 
-A small evidence table in `md/acceptance.md` records result, source/version and relevance for each acceptance ID. No enterprise test program, coverage quota, performance SLA or extra infrastructure is introduced. Prior evidence is useful only while the relevant component/configuration assumptions remain valid. Local mocks never substitute for proving new live session or authority boundaries.
+Remaining estimates are AI-assisted active development time, including focused RED/GREEN/refactor and affected verification. They now cover the **13 unstarted leaf tasks T12.1–T18**, excluding completed D2.1/T3.1/T5.1/T11.1/T11.2/T9.1/T10.1 and locally completed T4.1/T4.2. T4.1/T4.2 owner review/physical testing remains pending. These ranges sum the existing future task estimates; they are not calendar commitments or authorization to batch work.
 
-## Risks and decision points
-
-| Risk | Response within approved scope |
+| Milestone | Cumulative active effort |
 |---|---|
-| Supported interface cannot enforce Cortana/session scope | Stop live integration; present limitation and safe alternative. Continue mock work. |
-| Compaction loses complete original messages | Gate B: request explicit protected transcript-store design approval; no silent cache workaround. |
-| Crash leaves write outcome unknown | Durable request identity/status, reconcile if supported, otherwise uncertain/manual review; no automatic replay. |
-| Device/SDK/signing mismatch | Discover actual local values in T1 and record installation lifecycle; do not add legacy-device support. |
-| Markdown native support is incomplete | Assess the smallest safe renderer/dependency for required formatting; never enable active web content to fill the gap. |
-| Serve route handling affects alarm path | Verify installed behavior, stage a surgical change and rollback, then test the affected route without delivery. |
-| Backup omits new state | Extend existing coverage only where needed and verify synthetic restoration; no replacement backup platform. |
-| Runtime or gateway assumptions change the contract | Update affected design/contracts and local fixtures; request review for material architecture/scope changes. |
+| Local revised client/API and adapter tests through T15.1 | 10–13.5 hours remaining |
+| Controlled native integration/capability evidence through T15.3 | 11.75–16.75 hours remaining; not yet a deployed iPhone service |
+| Deployment, physical-iPhone acceptance and handover through T18 | **15.25–22.75 active hours remaining** |
 
-Initial local and remote access checks are recorded in `md/development.md` and `md/openclaw-discovery.md`. Installed OpenClaw interfaces remain uninspected. Runtime/transport, numerical limits, physical-device/signing values, history guarantees and deployment commands remain explicit discovery outputs, not established facts. Exact executable commands must be recorded as each real project/runtime is established, before its verification is claimed; placeholders above are not runnable instructions.
+Owner review/approval, source/backup access, model/network waits, device availability and approved operational windows are separate. A material unsupported native current-turn/recovery contract or newly discovered production dependency can change this range; stop with evidence and a scoped proposal rather than adding infrastructure or silently weakening safety. Historical transcript limitations do not consume further investigation time.
 
-Current action: record owner acceptance of C3, commit and push the completed checkpoint as explicitly requested, and prepare D1 commands for manual owner execution. Await sanitized discovery results. Do not begin T8, backend implementation, live integration or production actions. Gate A/Gate B remain in force. The checkpoint push authorization does not authorize deployment or further implementation.
+## Obsolete work safe to remove in the authorized follow-up tasks
+
+| Area | Removal candidate | Keep / caution |
+|---|---|---|
+| iOS presentation | History tab, `ConversationList.swift`, list/rename/archive/restore/search/reopen controls and archived-state UI | Existing chat/composer, settings, Markdown/link safety, privacy/access guards and icon |
+| iOS transport/state | Catalog/history methods, page/cursor models used only for removed features, historical fixture seeding/loading | Minimal active opaque ID, owner/server-scoped request markers, stable current-display identity and independent outstanding operations |
+| Backend history | `server/src/history.mjs`, history snapshot paging in `pagination.mjs`, fake transcript provider/backing, historical fixtures/tests | Current-response validation, safe errors, exact request binding, original target association and auth/isolation assertions |
+| Backend catalog | List/rename/archive/restore routes/queries and metadata fields no longer needed | Creation idempotency, current mapping and old associations needed by pending/deduplicated requests; remove fields only when safe, not as a destructive cleanup project |
+| Discovery/deployment work | Indefinite-retention guarantees, full-history traversal/reconstruction, duplicate transcript design, app-driven native transcript backups, maxDiskBytes change | Supported current-turn output/recovery, non-content state recovery and all Gate 1/security obligations |
+
+No deletion is performed by this plan. Do not remove previous native sessions, credentials, accepted request records or unresolved safety markers. Preserve historical evidence documents and completed task records; retire obsolete tests only after migrating relevant safety coverage. Existing full-history mock resource limits need no production paged-history replacement because the feature is gone; retain appropriate per-request/current-response bounds.
+
+## Remaining material blockers and bounded responses
+
+| Unresolved item | Required resolution / stop behavior |
+|---|---|
+| Complete normal connected output and safe native decoding | Approved D2.1 direction; T12.3/T15.2 must prove full visible parts, bounds and hidden-content exclusion. A 4,096-character terminal snapshot cannot satisfy connected completeness. Original response recovery after disconnection is best effort; no history/database/store workaround or additional discovery absent a concrete blocker. |
+| Native dispatch/status/recovery correctness | T13/T15.2: persist observed status/dedup in the existing API database, reconcile by exact server-owned identity, and verify distinct lost-reply versus uncertain states with no automatic replay or side-effect-success inference. Some cases may remain inconclusive. No universal terminal-resolution/idempotency guarantee or queue is added. |
+| Single-active-generation and outstanding-operation race behavior | T9.1/T10.1 backend and T4.1/T4.2 iOS synthetic tests pass. T12/T13/T15 must still prove actual native stale-binding/race behavior without replay or cross-chat reply leakage. No remaining owner product decision; behavior is specified. |
+| Actual deployed service-account/SDK/route fit | T16 prepares the smallest existing-host deployment. Stop if new privileges/infrastructure would be needed; no assumed account access or broad Serve rewrite. |
+| New non-content state recovery coverage | T16.2 establishes actual coverage and stale-restore safety. Existing Shared Knowledge/VM evidence is not proof; native transcript backup coverage is outside app scope. |
+
+There is no currently established need for additional infrastructure. Broader credential blast radius, native context expiry/compaction, no historical display reload and imperfect recovery under uncertainty are accepted or explicitly represented limitations, not hidden implementation guarantees. Preserve existing Cortana identity, authorized calendar/personal/Shared Knowledge capabilities, confirmation requirements, Discord/alarm integration and schedules throughout.
+
+## Phase 5 — deferred roadmap, no Phase 4 implementation
+
+- Intelligent reminders.
+- Location-based reminders.
+- Proactive notifications.
+- Native app morning briefing delivery (scheduled/proactive app delivery; existing manual Good Morning chat remains Phase 4).
+- Image and screenshot attachments.
+
+**Phase 4 remains text-only.** Do not add attachment endpoints, camera/photo/location permissions, notification services, scheduling infrastructure or speculative storage for these items. Other already-excluded roadmap features remain outside V1.
+
+## Owner review and next action
+
+**Implementation complete — 2026-12-22; owner review pending:** the approved recovery UI simplification recorded observed RED for all eight initial cases, a creation-acknowledgement race and obsolete manual-status wording. Final signed regression/refactor: **72 unit + 28 UI = 100 passed**, zero failures/skips. Final signed Release build, strict signature, Debug-key exclusion and whitespace checks pass. [Review, exact commands, persistence changes and six final screenshots](recovery-ui-simplification-review.md). Acknowledgement retains unresolved identities, automatic reconciliation and no-replay protection. No backend, native adapter, production or Git publication work occurred. **Stop for owner review; do not begin T12.1.**
+
+**Latest approved decision — recovery UI simplification (2026-12-21):** implement locally with TDD, preserving automatic reconciliation, durable identities/tracking, duplicate prevention, no automatic uncertain replay, New Chat confirmation, authentication and privacy. Present only the exact contextual uncertainty warning in SPEC, with durable non-content acknowledgement; remove persistent banners, counters, manual status controls, expandable notifications and standalone Completed labels. No history screen, T12.1, production contact, staging, commit or push. Stop for owner review after regression/Release verification and updated screenshots. Earlier compact-notice review evidence below is historical and superseded for presentation only.
+
+
+**Resumed UI follow-up — 2026-12-21:** interrupted local greeting, continuation-label and compact-notice work is complete, including the saved unfinished restored-active-request case. Observed RED preceded that implementation; final signed regression **64 unit + 26 UI = 90 passed**, zero failures/skips. Signed Release build/signature and Debug-key exclusion checks passed. See [review, screenshots and recovery evidence](ui-refinements-review.md). Visual/physical acceptance remains pending; T12.1 remains unstarted. No new task or runtime approval is inferred.
+
+**T5.1, T11.1/T11.2 and T9.1/T10.1 are owner-approved. T4.1 and T4.2 are implemented and locally verified, awaiting one owner review after both.** Review the [lifecycle/notices report, RED/GREEN evidence, eight screenshots and physical-iPhone instructions](t4-1-t4-2-review.md). Final signed simulator regression: **83 passed (60 unit + 23 UI), zero failures/skips**. Signed Release build and signature verification passed. Native/runtime integration is not passed by synthetic client tests. No OpenClaw/Lume contact, production change, staging, commit or push occurred. **Stop for visual review and physical-iPhone testing; do not begin T12.1.**

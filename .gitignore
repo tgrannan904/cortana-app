@@ -8,3 +8,9 @@ xcuserdata/
 .env.*
 *.pem
 *.key
+
+# Local mock backend state and dependencies
+server/node_modules/
+server/.state/
+server/**/*.sqlite*
+server/**/credentials.json

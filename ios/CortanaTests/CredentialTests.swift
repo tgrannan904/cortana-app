@@ -103,8 +103,10 @@ final class CredentialTests: XCTestCase {
     func testAuthenticationFailureOnSubmitClearsVisibleMessagesAndBlocksFurtherAccess() async {
         let transport = RevocableTransport()
         var invalidated = false
-        let state = ChatState(conversationID: "sample-afternoon", transport: transport, recovery: MemoryMarkers(), scope: "auth", onAuthorizationFailure: { invalidated = true })
-        await state.resume()
+        let state = ChatState(conversationID: "current", transport: transport, recovery: MemoryMarkers(), scope: "auth", onAuthorizationFailure: { invalidated = true })
+        await state.send("Visible current request")
+        await state.poll()
+        await state.poll()
         XCTAssertFalse(state.messages.isEmpty)
         await transport.revoke()
         await state.send("Do not allow access")
@@ -114,53 +116,54 @@ final class CredentialTests: XCTestCase {
         XCTAssertTrue(invalidated)
     }
 
-    func testAuthenticationFailureOnResumeClearsPreviouslyDisplayedHistory() async {
+    func testAuthenticationFailureOnResumeClearsCurrentDisplayAndRetainsPendingIdentity() async throws {
         let transport = RevocableTransport()
-        let state = ChatState(conversationID: "sample-afternoon", transport: transport, recovery: MemoryMarkers(), scope: "auth")
-        await state.resume()
+        let markers = MemoryMarkers()
+        let state = ChatState(conversationID: "current", transport: transport, recovery: markers, scope: "auth")
+        await state.send("Visible pending request")
         XCTAssertFalse(state.messages.isEmpty)
+        let marker = try XCTUnwrap(state.marker)
         await transport.revoke()
         await state.resume()
         XCTAssertTrue(state.messages.isEmpty)
         XCTAssertFalse(state.canSend)
+        XCTAssertEqual(try markers.load(scope: "auth", conversationID: "current"), marker)
     }
 
     func testAccessInvalidationClearsAllRegisteredDisplaysButRetainsRequestIdentity() async throws {
         let access = PreviewAccess()
-        let server = MockAppTransport(seed: [Conversation(id: "one", title: "One")])
+        let server = MockAppTransport(conversationIDs: ["one"])
         let store = MemoryMarkers()
-        let model = ShellModel(transport: server)
+        let model = ShellModel(transport: server, recovery: MemoryMarkers())
         access.register(model)
-        await model.load()
+        await model.createConversation()
         let state = ChatState(conversationID: "one", transport: server, recovery: store, scope: "scope", access: access)
         await state.send("Accepted before local credential removal")
         XCTAssertFalse(state.messages.isEmpty)
         let marker = try store.load(scope: "scope", conversationID: "one")
         access.block()
         XCTAssertTrue(access.blocked)
-        XCTAssertTrue(model.conversations.isEmpty)
         XCTAssertNil(model.selectedConversation)
         XCTAssertTrue(state.messages.isEmpty)
         XCTAssertFalse(state.canSend)
         XCTAssertEqual(try store.load(scope: "scope", conversationID: "one"), marker)
     }
 
-    func testLateListResponseCannotRepopulateDisplayAfterCredentialRemoval() async {
-        let server = SuspendedListTransport()
-        let model = ShellModel(transport: server)
+    func testLateCreateResponseCannotRepopulateDisplayAfterCredentialRemoval() async {
+        let server = SuspendedCreateTransport()
+        let model = ShellModel(transport: server, recovery: MemoryMarkers())
         let access = PreviewAccess()
         access.register(model)
-        let task = Task { await model.load() }
+        let task = Task { await model.createConversation() }
         for _ in 0..<100 { if await server.waiting { break }; await Task.yield() }
         access.block()
         await server.release()
         await task.value
-        XCTAssertTrue(model.conversations.isEmpty)
         XCTAssertNil(model.selectedConversation)
     }
 
     func testGoodMorningUsesTheOrdinaryMockMessagePath() async {
-        let server = MockAppTransport(seed: [Conversation(id: "one", title: "One")])
+        let server = MockAppTransport(conversationIDs: ["one"])
         let state = ChatState(conversationID: "one", transport: server, recovery: MemoryMarkers(), scope: "quick")
         await state.goodMorning()
         XCTAssertEqual(state.messages.first?.content, "Good morning")
@@ -180,14 +183,13 @@ private final class FakeCredentials: CredentialStoring {
 }
 
 private actor RevocableTransport: AppTransport {
-    let base = MockAppTransport()
+    let base = MockAppTransport(conversationIDs: ["current"])
     var revoked = false
     func revoke() { revoked = true }
-    func listConversations() async throws -> [Conversation] { try await base.listConversations() }
-    func createConversation() async throws -> Conversation { try await base.createConversation() }
-    func messages(conversationID: String, cursor: String?, limit: Int) async throws -> Page<ChatMessage> {
+    func createConversation(requestID: UUID, previousConversationID: String?, acknowledgeOutstanding: Bool) async throws -> ConversationCreation { try await base.createConversation(requestID: requestID, previousConversationID: previousConversationID, acknowledgeOutstanding: acknowledgeOutstanding) }
+    func lookup(conversationID: String, requestID: UUID) async throws -> Execution? {
         if revoked { throw AppFailure.unauthorized }
-        return try await base.messages(conversationID: conversationID, cursor: cursor, limit: limit)
+        return try await base.lookup(conversationID: conversationID, requestID: requestID)
     }
     func submit(conversationID: String, requestID: UUID, content: String) async throws -> Execution {
         if revoked { throw AppFailure.unauthorized }
@@ -195,13 +197,14 @@ private actor RevocableTransport: AppTransport {
     }
 }
 
-private actor SuspendedListTransport: AppTransport {
+private actor SuspendedCreateTransport: AppTransport {
     var waiting = false
-    private var continuation: CheckedContinuation<[Conversation], Error>?
-    func listConversations() async throws -> [Conversation] {
+    private var continuation: CheckedContinuation<ConversationCreation, Error>?
+    private var requestID: UUID?
+    func createConversation(requestID: UUID, previousConversationID: String?, acknowledgeOutstanding: Bool) async throws -> ConversationCreation {
+        self.requestID = requestID
         waiting = true
         return try await withCheckedThrowingContinuation { continuation = $0 }
     }
-    func release() { continuation?.resume(returning: [Conversation(id: "late", title: "Private late response")]); continuation = nil }
-    func createConversation() async throws -> Conversation { throw AppFailure.unavailable }
+    func release() { continuation?.resume(returning: ConversationCreation(requestID: requestID!, state: .completed, conversationID: "late")); continuation = nil }
 }

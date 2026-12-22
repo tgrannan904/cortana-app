@@ -2,6 +2,7 @@ import Foundation
 
 @MainActor
 protocol RequestRecoveryStoring {
+    func markers(scope: String) throws -> [RequestMarker]
     func load(scope: String, conversationID: String) throws -> RequestMarker?
     func save(_ marker: RequestMarker) throws
     func remove(scope: String, conversationID: String) throws
@@ -22,6 +23,7 @@ final class FileRecoveryStore: RequestRecoveryStoring {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(records).write(to: url, options: [.atomic, .completeFileProtection])
     }
+    func markers(scope: String) throws -> [RequestMarker] { try records().filter { $0.scope == scope } }
     func load(scope: String, conversationID: String) throws -> RequestMarker? {
         try records().first { $0.scope == scope && $0.conversationID == conversationID }
     }

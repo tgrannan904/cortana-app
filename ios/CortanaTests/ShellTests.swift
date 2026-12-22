@@ -3,105 +3,54 @@ import XCTest
 
 @MainActor
 final class ShellTests: XCTestCase {
-    func testLoadsInjectedConversationsAndSelectsFirst() async {
-        let expected = Conversation(id: "injected", title: "Injected conversation")
-        let model = ShellModel(transport: MockAppTransport(seed: [expected]))
-        await model.load()
-        XCTAssertEqual(model.conversations, [expected])
-        XCTAssertEqual(model.selectedConversation, expected)
+    func testStartupDoesNotFabricateAConversation() {
+        let model = ShellModel(transport: MockAppTransport(), recovery: MemoryMarkers())
+        XCTAssertNil(model.selectedConversation)
         XCTAssertFalse(model.isLoading)
         XCTAssertNil(model.errorMessage)
     }
 
-    func testEmptyListDoesNotFabricateAConversation() async {
-        let model = ShellModel(transport: MockAppTransport(seed: []))
-        await model.load()
-        XCTAssertTrue(model.conversations.isEmpty)
-        XCTAssertNil(model.selectedConversation)
-        XCTAssertNil(model.errorMessage)
-    }
-
-    func testNewConversationIsSelectedAndExistingConversationIsRetained() async {
-        let existing = Conversation(id: "existing", title: "Existing conversation")
-        let transport = MockAppTransport(seed: [existing])
-        let model = ShellModel(transport: transport)
-        await model.load()
+    func testNewConversationSelectsFreshIdentityWithoutChangingPreviousTarget() async throws {
+        let existing = Conversation(id: "existing")
+        let transport = MockAppTransport(conversationIDs: [existing.id])
+        let model = ShellModel(transport: transport, recovery: MemoryMarkers(), initialConversation: existing)
         await model.createConversation()
-        XCTAssertEqual(model.conversations.count, 2)
-        XCTAssertEqual(model.selectedConversation?.title, "New conversation")
         XCTAssertNotEqual(model.selectedConversation?.id, existing.id)
-        XCTAssertEqual(model.conversations.last, existing)
-        let serverList = try? await transport.listConversations()
-        XCTAssertEqual(serverList, model.conversations)
+        XCTAssertNotNil(model.selectedConversation)
+        // New Chat must not delete or modify the previous operation's target.
+        let id = UUID()
+        let accepted = try await transport.submit(conversationID: existing.id, requestID: id, content: "Still available")
+        XCTAssertEqual(accepted.conversationID, existing.id)
     }
 
-    func testCanReopenAnExistingConversation() async {
-        let first = Conversation(id: "one", title: "First conversation")
-        let second = Conversation(id: "two", title: "Second conversation")
-        let model = ShellModel(transport: MockAppTransport(seed: [first, second]))
-        await model.load()
-        model.openConversation(id: second.id)
-        XCTAssertEqual(model.selectedConversation, second)
-    }
-
-    func testUnknownIDDoesNotReplaceSelectedConversation() async {
-        let first = Conversation(id: "one", title: "First conversation")
-        let model = ShellModel(transport: MockAppTransport(seed: [first]))
-        await model.load()
-        model.openConversation(id: "unrecognized")
-        XCTAssertEqual(model.selectedConversation, first)
-        XCTAssertNotNil(model.errorMessage)
-    }
-
-    func testLoadFailureShowsSafeErrorWithoutFabricatingData() async {
-        let model = ShellModel(transport: FailingTransport())
-        await model.load()
-        XCTAssertTrue(model.conversations.isEmpty)
-        XCTAssertNil(model.selectedConversation)
-        XCTAssertEqual(model.errorMessage, "Could not load preview conversations. Try again.")
+    func testCreateFailurePreservesCurrentBindingAndShowsSafeError() async {
+        let current = Conversation(id: "current")
+        let model = ShellModel(transport: FailingTransport(), recovery: MemoryMarkers(), initialConversation: current)
+        await model.createConversation()
+        XCTAssertEqual(model.selectedConversation, current)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.notices.first?.kind, .uncertain)
         XCTAssertFalse(model.isLoading)
     }
 
-    func testCreateFailureDoesNotClaimSuccessOrExposeUnderlyingError() async {
-        let model = ShellModel(transport: FailingTransport())
+    func testMockCreatesDistinctOpaqueIdentities() async throws {
+        let transport = MockAppTransport()
+        let first = try await transport.createConversation(requestID: UUID(), previousConversationID: nil, acknowledgeOutstanding: true)
+        let second = try await transport.createConversation(requestID: UUID(), previousConversationID: nil, acknowledgeOutstanding: true)
+        XCTAssertNotEqual(first.conversationID, second.conversationID)
+        XCTAssertNotNil(first.conversationID.flatMap(UUID.init(uuidString:)))
+    }
+
+    func testBlockedDisplayCannotCreateOrRestoreBinding() async {
+        let model = ShellModel(transport: MockAppTransport(), recovery: MemoryMarkers())
+        model.clearPrivateDisplay()
         await model.createConversation()
-        XCTAssertTrue(model.conversations.isEmpty)
         XCTAssertNil(model.selectedConversation)
-        XCTAssertEqual(model.errorMessage, "Could not create a preview conversation. Try again.")
-    }
-
-    func testMockConversationIDsAreDistinctAndTitlesDoNotNeedContent() async throws {
-        let transport = MockAppTransport(seed: [])
-        let first = try await transport.createConversation()
-        let second = try await transport.createConversation()
-        XCTAssertNotEqual(first.id, second.id)
-        XCTAssertNotNil(UUID(uuidString: first.id))
-        XCTAssertEqual(first.title, "New conversation")
-        XCTAssertEqual(second.title, "New conversation")
-    }
-
-    func testIndependentMockInstancesDoNotPersistConversationState() async throws {
-        let first = MockAppTransport(seed: [])
-        _ = try await first.createConversation()
-        let second = MockAppTransport(seed: [])
-        let secondList = try await second.listConversations()
-        XCTAssertTrue(secondList.isEmpty)
-    }
-
-    func testSyntheticContractConversationsDecode() throws {
-        struct Fixture: Decodable {
-            struct Page: Decodable { let items: [Conversation] }
-            let conversations: Page
-        }
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "app-api", withExtension: "json"))
-        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
-        XCTAssertEqual(fixture.conversations.items.map(\.title), ["Afternoon schedule", "Friday preparation"])
-        XCTAssertEqual(fixture.conversations.items.map(\.id), ["sample-afternoon", "sample-friday"])
+        model.allowPrivateDisplay()
+        await model.createConversation()
+        XCTAssertNotNil(model.selectedConversation)
     }
 }
 
 private struct FailingTransport: AppTransport {
-    struct Failure: Error {}
-    func listConversations() async throws -> [Conversation] { throw Failure() }
-    func createConversation() async throws -> Conversation { throw Failure() }
 }

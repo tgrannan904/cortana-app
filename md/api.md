@@ -1,100 +1,107 @@
-# V1 application API contract
+# D2.1 — architecturally approved minimal V1 API
 
-T2 complete: client-facing mock contract, independent of OpenClaw discovery. This describes the new app API, not an existing gateway interface. Prefix `/app/v1` and all OpenClaw-dependent limits remain provisional until D2. All examples are synthetic. Implement no live transport before the security gates pass.
+Status: **D2.1 architecture/five-endpoint direction and best-effort disconnected original-response recovery owner-approved, 2026-12-21.** The approved requirements are in [SPEC.md](SPEC.md) and [PLAN.md](PLAN.md). Complete visible connected replies, verified-status/dedup persistence in the existing API database, tracked uncertainty/no automatic resubmission, side-effect-safe wording and supported backend `agent` expected-session guards remain mandatory. Some interrupted executions may remain inconclusive. [Installed-source findings](d2-1-source-followup.md) are reused; actual runtime/adapter verification remains in existing T12–T15 tasks. No new discovery absent a concrete implementation blocker. T5.1 and T11.1/T11.2 are owner-approved. The five-route lifecycle/Operation shape is now implemented against synthetic providers under T9.1/T10.1 and awaits owner review. This is not native/production acceptance; T4.1 is not started.
 
-## Authentication and authority
+Use the existing `/app/v1` prefix, dedicated authenticated API, fixed owner, Cortana-only server mappings and existing metadata SQLite. No history/catalog/rename/archive/search/streaming endpoint, transcript store or new service. The iPhone never receives native session/run/entry keys or Gateway credentials.
 
-Every route, including readiness and recovery, requires the dedicated app bearer credential over trusted private HTTPS. Credentials resolve to the fixed server-controlled owner; they never identify the conversation owner themselves. No app response exposes gateway/alarm credentials or internal session identifiers. No browser request receives app authentication.
+## Current local implementation inventory after T9.1/T10.1
 
-Input schemas are closed: reject unknown fields. Never accept owner, agent, session, role, tool policy/calls, model/provider, delivery target, system instructions or gateway method from the client. Server-generated conversation, message and execution identifiers are opaque. Request identities are fresh client-generated UUIDs assigned once per intended operation, not once per HTTP attempt. Correlation IDs in safe errors are diagnostic only and do not replace request identity.
+All five routes are implemented against synthetic providers. This is local functional evidence, not native or production verification; every route remains authenticated, closed-schema and no-store. T11.1/T11.2 are owner-approved. T9.1/T10.1 implementation is complete and awaits owner review; T4.1 is unstarted.
 
-## JSON shapes
+| Exposed route | Implemented synthetic behavior |
+| --- | --- |
+| `GET /app/v1/health` | Authenticated API readiness; no body/query. |
+| `GET /app/v1/conversations/{conversationId}` | Validate the known active binding’s exact synthetic key, physical identity, Cortana agent and revision. Return available/unavailable without replacement; stale 409, unknown/foreign 404, inspection failure 503. No messages. |
+| `POST /app/v1/conversations` | Closed `{requestId,previousConversationId,acknowledgeOutstanding}`. Durable creation Operation: 202 fresh, 200 known identical identity. Verify the factory receipt before atomically switching the active pointer. |
+| `POST /app/v1/conversations/{conversationId}/messages` | Closed `{requestId,content}`. Fresh work requires the current available binding; 202 accepted/200 identical known intent. Pin original physical identity for queued dispatch; preserve original target after New Chat. |
+| `GET /app/v1/requests/{requestId}` | Owner-scoped creation or message Operation, independently of active chat and original body availability. No body/query; unknown/foreign is identical 404. |
 
-Dates are UTC ISO-8601 strings; IDs are strings. Nullable fields below are explicit JSON nulls. Responses contain visible app data only.
+New Chat requires explicit outstanding-work acknowledgement when known message operations remain pending/running/uncertain. It never cancels or resubmits them. Original response IDs/contents, when available in RAM, remain associated only with their original request/conversation; active validation never includes them. Cross-kind request conflicts are checked transactionally in the existing database.
 
-| Shape | Fields |
-|---|---|
-| Conversation | `id`, `title`, `createdAt`, `updatedAt` (strings); `archived` (boolean) |
-| Message | `id`, `conversationId`, `createdAt`, `content` (strings); `role` (`user` or `assistant`); `sequence` (positive integer); `requestId` (UUID string) |
-| Execution | `id`, `conversationId`, `requestId`, `acceptedAt`, `updatedAt` (strings); `state` (below); `assistantMessageId` (string or null); `failureCode` (safe enum or null) |
-| Page | `items` (array of one documented resource type); `nextCursor` (opaque string or null) |
-| Error | `error`: object with `code`, `message`, `correlationId` (strings) |
+No catalog/history/name/archive/restore/pagination or old conversation-scoped request route exists. Active pointer, creation intent/state and exact session identity are persisted as non-content metadata in the existing SQLite database. Default fake native records are RAM-only; loss of those records produces unavailable context, not silent adoption or replacement. The native adapter/runtime obligations and client persistence/notice routing remain later tasks. See [T9.1/T10.1 review, persisted fields and evidence](t9-1-t10-1-review.md).
 
-`content` is original user text or a visible completed assistant response. It is not a tool transcript or a compacted context summary. Do not silently trim, truncate, render as HTML or reconstruct accepted messages from summaries. Titles are plain text; duplicate titles are allowed. New conversations receive the default title `New conversation`, without a model call.
+## Common rules
 
-## Operations
+Every route requires the dedicated app bearer credential over trusted private Tailscale HTTPS, including readiness and known-request lookup. Credentials authenticate the fixed owner; replacing a credential does not reassign operations. Validate closed schemas, canonical UUID request IDs, opaque app IDs and JSON content type. Reject unknown fields/query parameters before native dispatch. Responses and errors use JSON and `Cache-Control: no-store`; disable disk HTTP caching on the client. Never put message content in URLs, logs, errors, SQLite, preferences or recovery markers.
 
-All successful JSON responses use `Content-Type: application/json` and `Cache-Control: no-store`. Mutation bodies require JSON content type. List cursor/limit parameters and every ID are validated; unknown parameters fail validation. Error responses use the same safe envelope and no raw upstream errors.
+Client fields cannot select owner, agent, native session, RPC, role, model/provider, permissions, tools or delivery destination. The API constructs native parameters from its protected mappings and an explicit method allowlist. These constraints also apply to nested fields and assistant-generated content. Safe errors retain the existing shape: `{"error":{"code":"safe_enum","message":"fixed safe text","correlationId":"opaque"}}`.
 
-| Method and route | Input | Success / result |
+## Five routes
+
+| Route under `/app/v1` | Closed input | Success and meaning |
 |---|---|---|
-| `GET /health` | No body | `200 {"status":"ready"}` or safe `503 unavailable`; no host configuration |
-| `GET /conversations` | `archived=false` (default) or `true`, optional `cursor`, `limit` | `200 Page<Conversation>` |
-| `POST /conversations` | `{"requestId":"<UUID>"}` | `201 Conversation`; replay same identity returns same resource with `200` |
-| `PATCH /conversations/{id}` | One or both of `title` (string), `archived` (boolean) | `200 Conversation`; set-state semantics allow same-value replay |
-| `GET /conversations/{id}/messages` | Optional `cursor`, `limit` | `200 Page<Message>`; archived history remains readable |
-| `POST /conversations/{id}/messages` | `{"requestId":"<UUID>","content":"<original text>"}` | `202 Execution` once acceptance is durable; this is not completion |
-| `GET /conversations/{id}/requests/{requestId}` | No body; original request identity | `200 Execution` for a known accepted request; safe `404 request_unknown` otherwise |
+| `GET /health` | No body/query | `200 {"status":"ready"}` when the app API is ready; safe `503` otherwise. Not proof that a turn or tool will succeed. |
+| `GET /conversations/{conversationId}` | Known opaque active ID, no body/query | `200 {"conversationId":"opaque","availability":"available"}` only after verifying the stored native binding still exists unchanged. `availability:"unavailable"` informs the owner that context cannot currently be resumed. Temporary connectivity failure is `503`, not proof of expiry. No messages, session mutation or replacement. Unknown/foreign IDs return identical `404 conversation_not_found`; a superseded active ID returns `409 stale_conversation` without selecting another chat. |
+| `POST /conversations` | `{"requestId":"UUID","previousConversationId":null,"acknowledgeOutstanding":false}`; previous ID is the currently displayed binding, or null only for first use | `202 Operation` after durable creation intent, or `200 Operation` for an already known identical identity. Only a completed creation result supplies the new opaque conversation ID. This is the explicit New Chat action, not native reset. |
+| `POST /conversations/{conversationId}/messages` | `{"requestId":"UUID","content":"exact original text"}` | `202 Operation` after durable app acceptance, before/independent of native completion; identical known identity returns `200 Operation` without dispatch. Only the current available binding accepts a new message intent. |
+| `GET /requests/{requestId}` | Original UUID only; no body/query | `200 Operation` for a known same-owner creation or message request, independently of the current active chat. It may include the complete available current-operation result. Unknown/foreign IDs return identical `404 request_unknown`, which is **not** permission to submit again. |
 
-No DELETE, generic RPC, tool, session-selection or streaming endpoint. Restore is `PATCH {"archived":false}`. No metadata action changes underlying OpenClaw sessions or persistent knowledge. Sending to an archived conversation fails with `409 conversation_archived`; a previously accepted turn may complete there. A successful creation reserves an app-owned conversation/session binding; actual initialization follows the verified existing first-message procedure.
+There is no GET conversation list, old-chat reopen flow, cancellation route or generic native reader. A conversation-ID validation route cannot be used to browse former chats. Recovery reads the original operation mapping, not the current active conversation mapping. No server execution ID is required to recover a lost acceptance acknowledgement.
 
-Opening a conversation uses its record and message-history endpoint, not a client-supplied session. `assistantMessageId` identifies the complete visible reply retrievable in message history. Never infer a tool effect or delivery from the presence of a pending execution. Known failures may have visible user messages; uncertain turns remain clearly marked rather than disappearing from history.
+## Operation shape
 
-## Execution and lost-acknowledgement recovery
+The approved wire direction is the same for acceptance, duplicate replay and status lookup:
 
-States: `pending`, `running`, `completed`, `failed`, `uncertain`.
+```json
+{
+  "requestId": "UUID",
+  "kind": "message",
+  "conversationId": "opaque-original-conversation",
+  "state": "running",
+  "acceptedAt": "UTC ISO-8601",
+  "updatedAt": "UTC ISO-8601",
+  "failureCode": null,
+  "resultAvailability": "pending",
+  "result": null
+}
+```
 
-- Atomically persist the owner-scoped request identity, validated payload binding, app conversation, original user message and acceptance before returning `202`. Use a uniqueness constraint, not a check-then-insert race. A resource/dispatch failure before durable acceptance must not be reported as accepted.
-- Server-side payload binding includes exact original content and conversation identity. Reuse of an accepted request identity with identical input returns its existing execution/status without dispatch; different input/conversation conflicts with `409 request_conflict`. Do not expire deduplication records while retained conversations could replay those identities. Scope creation/message identity namespaces explicitly; message identities cannot migrate between conversations.
-- For an already accepted identity, authenticate and verify its exact input binding before checking current archive/busy state; return that existing execution without dispatch even if it has since been archived. A different payload still conflicts.
-- Only one active turn per conversation: reject a different overlapping turn with `409 conversation_busy`. Global bounds are below. An uncertain turn blocks conflicting new turns until safely resolved or owner-reviewed; timeout is not permission to start over.
-- `pending` → `running` → `completed` or known `failed`; an ambiguous dispatch or interrupted turn becomes `uncertain`. Reconcile uncertainty only through supported evidence, never a blind re-execution. Accepted work outlives the client connection. Completed output and its history association must be durable before reporting completion.
-- Before dispatch, the client may persist only request UUID, opaque conversation ID, server/fixed-owner scope, submission phase and timestamp. No message body, content hash, offline send queue or transcript database. Unresolved identities survive credential rotation for the same owner.
-- If the app closes or disconnects before `202`, look up the original UUID without the message body or server execution ID. A known result recovers status/history. `404 request_unknown`, timeout or unavailable lookup means unresolved, not proof that the original POST was rejected: it may still arrive. Keep the original marker and show an actionable unresolved state; never automatically POST it again, mint a replacement UUID or reconstruct missing text.
-- An explicit definitive validation rejection can be shown as rejected. Unknown transport outcome cannot. Owner-reviewed reconciliation may release the blocked operation only once its outcome is established or the risk is consciously reviewed; V1 does not promise exactly-once tool effects.
+- `kind`: `new_chat` or `message`. For creation, `conversationId` is null until the verified replacement is committed. Message operations always retain their original opaque conversation ID.
+- `state`: `pending`, `running`, `completed`, `failed`, `uncertain`. Acceptance means the API durably recorded the intent; `running` requires supported native admission evidence. A timeout does not prove failure. Verified turn completion does not confirm a particular external side effect; known failure does not imply effects were rolled back.
+- `failureCode`: null or a fixed safe enum, e.g. `native_unavailable`, `binding_changed`, `rejected_before_dispatch`, `execution_failed`, `outcome_unknown`, `response_unavailable`, `response_too_large`. No raw upstream diagnostic text.
+- `resultAvailability`: `pending`, `ready`, `unavailable`, `too_large`, or `not_applicable`. Availability is distinct from execution state: a previously verified completion may later have an unavailable native result. Report that honestly without replay or fabrication.
+- Completed creation result: `{"conversationId":"new-opaque-ID"}`. The client changes its active ID only for its still-pending matching creation intent; a delayed/replayed result must never roll back a later New Chat.
+- Completed message result: `{"replies":[{"id":"opaque-stable-reply-ID","content":"complete visible assistant text"}]}` in native-authoritative visible order. The array covers **this operation only**. Preserve all genuine visible reply parts; do not assume one transcript entry equals one visible reply or take only the last assistant row. Exact decoder/identity/order/projection behavior must pass existing T12.3/T15 verification; this is not a reason for historical discovery.
+- Persist reply identity/reference metadata, not reply text. Repeated retrieval must return the same opaque reply IDs for the same native result. Client display merge uses `(requestId, reply.id)`; status notices use request ID. Never deduplicate by text/time or inject an old operation into the new chat.
 
-Completed turns return only the final visible response. Poll status while the app is active, initially every 2 seconds, backing off to at most once per 10 seconds when pending for longer or unavailable. No background-task guarantee or streaming.
+Execution status is persisted in the existing API database independently of reply availability. After disconnection, original reply recovery is best effort. Verified completion with no complete body returns its known `completed` state, unavailable result and **“Request finished. The original response is unavailable.”** Missing execution evidence remains `uncertain` and tracked with **“Outcome uncertain. This request may still complete. Do not resend it.”** Neither status confirms a specific external effect. Do not persist content, replay a request or fetch old transcripts to recover text.
 
-## Pagination and order
+Only validated complete visible output is returned as `ready`. Exclude reasoning, prompts, tool calls/results, activity, control/protocol content and synthetic error replacements. Do not expose raw `unknown` SDK message/event objects or infer safe text solely from `role:"assistant"`. Do not rewrite original submitted user text by round-tripping it through native display/history: keep it in the current display's memory only.
 
-Default page size 20; maximum 50. Conversation lists sort by `updatedAt` descending, then opaque ID as a stable tie-breaker. Message pages return newest sequence first and traverse older snapshots; the client merges by ID and displays loaded messages in ascending sequence order. This T5 refinement keeps new replies visible without downloading the entire transcript. Cursors are opaque, authenticated-owner/resource/filter-bound server tokens. A cursor pins an app list/history snapshot so traversal neither skips nor repeats records as new messages arrive or metadata changes. A fresh list fetch reflects archive/rename changes; do not silently reuse a cursor with a different filter or conversation. Invalid cursors return `400 invalid_cursor`; expired snapshots return `410 cursor_expired` and require a fresh traversal. Initial cursor lifetime: 5 minutes. No internal session/path/SQL details in cursors.
+## New Chat semantics
 
-## Initial contract bounds
+The server atomically claims `(fixedOwner, requestId)` and binds the exact operation kind/input before issuing at most one native creation attempt. The existing active pointer is replaced by compare-and-set against `previousConversationId`, only after the new Cortana key/ID binding is verified. A stale competing creation fails safely; a late result cannot replace a newer pointer. Native keys are fresh server-generated app-namespace keys, never adopted Discord/other-agent sessions. No previous native session is reset, archived, renamed or deleted.
 
-These are concrete starting limits for mocks and later validation; D2 must confirm OpenClaw compatibility before live implementation. Reducing a limit later must produce an explicit client validation error, never truncation.
+Before New Chat, the UI confirms that outstanding/uncertain work may still finish. Set `acknowledgeOutstanding:true` after that disclosure. The server rejects an unacknowledged transition when it knows outstanding work exists. This flag conveys lifecycle acknowledgement, not tool authorization or permission to cancel. Client-only unknown markers also trigger the disclosure even if the server has no matching acceptance record yet.
 
-| Boundary | Initial value |
+An ambiguous creation remains uncertain; keep the prior active binding and creation marker. Do not repeat `sessions.create` or adopt a matching-looking session merely because it exists after a timeout. Resolve only through supported operation-specific creation evidence. Same creation identity never issues a second native creation, even if native deduplication expires.
+
+## Message acceptance and safety
+
+Use one owner-wide UUID namespace across creation and message intents. Bind operation kind, exact original target and exact message bytes (or exact creation fields) to the UUID. Same UUID with different input/target/kind returns `409 request_conflict`. Use the existing protected server payload-equality mechanism; store no plaintext or client content digest. Check known identities before current-active/busy rejection so a replay of an old accepted operation returns its original status without dispatch or reactivation.
+
+Atomically record durable acceptance and enforce uniqueness/concurrency before returning `202`. One active/unresolved message per original native session; retain the existing global cap of two, with no unbounded queue. New Chat itself may succeed while work is outstanding; lack of a message-execution slot does not cancel old work and may reject a new send with `409 busy`. Do not clear an occupied/uncertain session slot merely because the active conversation changed. Native tool-level conflict and authorization rules remain in force across sessions.
+
+Before each new dispatch, verify exact stored Cortana key **and native session identity**, then require supported atomic native protection against missing/replaced targets. Use the source-confirmed supported backend `agent` expected-existing-session constraint, including a verified lifecycle revision when available. Read-before-send alone is insufficient. Runtime missing/replaced-target and exact-parameter acceptance remains T12.2/T15.2 work; no silent replacement or additional discovery by default.
+
+## Existing bounds and unresolved response boundary
+
+Reuse rather than expand established mock values: JSON request body 64 KiB UTF-8; nonblank user text at most 16,000 UTF-8 bytes; opaque IDs at most 128 ASCII characters; canonical UUID request IDs; authenticated rate 60/minute with burst 10; one message/session and two globally; app HTTP timeout 15 seconds; foreground status polling 2 seconds initially, backing off to 10 seconds. Body and text limits apply independently, before dispatch, with no trimming of accepted content. Native compatibility is unverified. Existing invalid-auth/log/storage protections must remain; no native policy limit is changed.
+
+A 20-minute observation deadline changes UI to reconciliation/review; it neither cancels execution, releases dedup protection nor authorizes replay. No automatic time reset of conversations.
+
+**Exact current-response decoder/frame bounds remain implementation/runtime verification in T12.3/T15.2, not an unapproved architecture.** The source must provide complete visible output within a verified bounded retrieval envelope, or explicit unavailable/too-large semantics. Never treat the retired whole-history snapshot ceiling as a current-reply limit, split history into a new API, silently truncate, persist a response cache or claim completion delivery from a clipped preview. Use the approved full connected `agent` result path and the smallest compatible bounded decoder; resolve a concrete blocker narrowly if implementation exposes one.
+
+## Errors and recovery action
+
+| Error | Client action |
 |---|---|
-| Request JSON body | 64 KiB UTF-8 bytes |
-| User text | 16,000 UTF-8 bytes; reject empty/whitespace-only text without altering accepted original text |
-| Title | 1–80 Unicode scalar values, nonblank plain text; no control characters |
-| IDs and cursors | Resource ID ≤128 ASCII characters; request UUID in canonical UUID form; cursor ≤2 KiB |
-| Pagination | 20 default, 1–50 inclusive |
-| Concurrency | 1 active turn/conversation, 2 globally; no unbounded pending queue |
-| Authenticated rate | 60 requests/minute/owner with burst 10; `429` and `Retry-After` on excess |
-| HTTP client timeout | 15 seconds; loss of acknowledgement does not cancel accepted work |
-| Execution observation deadline | 20 minutes before explicit reconciliation/review; not an automatic retry/cancellation authority |
+| `400 invalid_request`, `413 request_too_large` | Correct input only after definitive rejection before acceptance; retain text only in memory. |
+| `401 unauthorized` | Clear private display, stop access, replace/re-enroll app credential; keep non-content recovery markers. |
+| `404 conversation_not_found`, `409 stale_conversation` | Do not substitute a native target or silently replace. Inform user; explicit New Chat only. |
+| `404 request_unknown` | Retain unresolved identity; poll/reconcile, never automatic POST/replacement UUID. |
+| `409 request_conflict`, `busy`, `outstanding_confirmation_required` | Explain the specific safe condition; no automatic mutation retry. |
+| `429 rate_limited` | Respect Retry-After for reads; do not automatically replay a POST. |
+| `503 unavailable` or transport/TLS/timeout | Preserve exact original operation identity if dispatch outcome is unknown. No raw upstream details or inferred cancellation. |
 
-Server implementation must additionally bound response decoding, storage/log growth and invalid-auth traffic appropriately for one owner. Message history pagination cannot split/truncate one accepted message. If upstream replies can exceed a safe envelope, resolve that constraint explicitly in D2 rather than silently losing content. No gateway tool/internal output is forwarded to pad a response.
-
-## Errors and client action
-
-| Status / code | Action |
-|---|---|
-| `400 invalid_request`, `invalid_cursor` | Correct request; never show raw parser/stack output |
-| `401 unauthorized` | Clear private in-memory display; require owner enrollment/replacement; do not expose token |
-| `404 conversation_not_found` | Unknown/manipulated/foreign namespace indistinguishable; no leaked ownership |
-| `404 request_unknown` | Lost-ack lookup stays unresolved; not retry authority |
-| `409 request_conflict`, `conversation_busy`, `conversation_archived` | Explain conflict; no automatic write retry |
-| `410 cursor_expired` | Restart read-only traversal |
-| `413 request_too_large` | Reject before execution; retain original text only in memory if app remains open |
-| `429 rate_limited` | Respect `Retry-After`; do not automatically replay a POST |
-| `503 unavailable` | Show unavailable; reconcile any unacknowledged POST by original identity later |
-
-An HTTP failure after dispatch can still have an unknown outcome. Only evidence of rejection before acceptance is definitive. Human-readable errors are fixed safe strings with a correlation ID, not conversation content, prompts, tool results, paths or secrets.
-
-## Synthetic review cases
-
-`ios/CortanaTests/Fixtures/app-api.json` supplies two conversation records, one page of visible message examples, a pending/completed/uncertain execution, and unknown-lookup/conflicting-reuse errors. Fixture content is deliberately sample data and must never be presented as live production history.
-
-T2 is documentation/static data only; it implements no runtime behavior. Reviewed cases for subsequent tests: same/different-payload duplicate identity; delayed original POST after unknown lookup; app termination before acknowledgement; archived turn completion; two conversation histories; wrong owner/session fields rejected; message/list pagination boundaries and expired cursor. Behavioral tests precede implementations in the corresponding tasks. The T3 shell implements only injected in-memory list/create/open, not this complete server contract.
+A received HTTP error is definitive non-execution only if supported server evidence establishes rejection before acceptance/dispatch. A late original POST may still arrive after a lost acknowledgement; once New Chat has changed the pointer, a never-accepted old-target intent must fail stale-target checks without native dispatch. Unknown lookup remains unresolved unless authoritative evidence settles it. Full crash/restore rules and native verification priorities are in [recovery.md](recovery.md).

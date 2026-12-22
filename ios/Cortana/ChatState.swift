@@ -3,8 +3,8 @@ import Observation
 
 @MainActor @Observable
 final class ChatState: PrivateDisplayClearing {
-    var isArchived = false
-    private(set) var nextCursor: String?
+    private(set) var hasSubmittedMessage = false
+    var sessionAvailable = true
     private(set) var messages: [ChatMessage] = []
     private(set) var execution: Execution?
     private(set) var unresolved = false
@@ -16,30 +16,44 @@ final class ChatState: PrivateDisplayClearing {
     private let recovery: any RequestRecoveryStoring
     private var privateDisplayBlocked = false
     private let onAuthorizationFailure: () -> Void
+    private var displaysMessages = true
+    private let onOutcome: (Execution) -> Void
     private let scope: String
-    private let pageSize: Int
 
     var canSend: Bool {
-        !privateDisplayBlocked && !isArchived && !isSubmitting && !unresolved && marker == nil && execution?.state != .uncertain
+        !privateDisplayBlocked && sessionAvailable && !isSubmitting && !unresolved && marker == nil && execution?.state != .uncertain
     }
-    var shouldPoll: Bool { !privateDisplayBlocked && marker != nil && execution?.state != .uncertain }
 
-    init(conversationID: String, transport: any AppTransport, recovery: any RequestRecoveryStoring, scope: String, pageSize: Int = 20, access: PreviewAccess? = nil, onAuthorizationFailure: @escaping () -> Void = {}) {
+    init(conversationID: String, transport: any AppTransport, recovery: any RequestRecoveryStoring, scope: String, initialMessages: [ChatMessage] = [], initialMarker: RequestMarker? = nil, access: PreviewAccess? = nil, onAuthorizationFailure: @escaping () -> Void = {}, onOutcome: @escaping (Execution) -> Void = { _ in }) {
         self.conversationID = conversationID
         self.transport = transport
         self.recovery = recovery
         self.scope = scope
-        self.pageSize = pageSize
+        marker = initialMarker.flatMap { $0.conversationID == conversationID && $0.scope == scope ? $0 : nil }
+        messages = initialMessages.filter { $0.conversationID == conversationID }
         self.onAuthorizationFailure = onAuthorizationFailure
+        self.onOutcome = onOutcome
         access?.register(self)
     }
 
+    func retireDisplay() {
+        displaysMessages = false
+        messages = []; errorMessage = nil
+        if var status = execution { status.response = .unavailable; execution = status }
+    }
     func goodMorning() async { await send("Good morning") }
+    func acknowledgeWarning() throws {
+        guard !privateDisplayBlocked, let marker,
+              var saved = try recovery.load(scope: scope, conversationID: conversationID),
+              saved.requestID == marker.requestID else { throw AppFailure.conflict }
+        saved.warningAcknowledged = true
+        try recovery.save(saved)
+        self.marker = saved
+    }
     func clearPrivateDisplay() {
         privateDisplayBlocked = true
         messages = []
         execution = nil
-        nextCursor = nil
         errorMessage = nil
         unresolved = marker != nil
     }
@@ -50,43 +64,12 @@ final class ChatState: PrivateDisplayClearing {
         onAuthorizationFailure()
     }
 
-    func loadMoreMessages() async {
-        guard !privateDisplayBlocked, let cursor = nextCursor else { return }
-        do {
-            let page = try await transport.messages(conversationID: conversationID, cursor: cursor, limit: pageSize)
-            guard !privateDisplayBlocked else { return }
-            merge(page.items)
-            nextCursor = page.nextCursor
-        } catch AppFailure.unauthorized { authorizationFailed() }
-        catch { errorMessage = "Older messages are unavailable. Reconnect to refresh history." }
-    }
-
-    private func refreshMessages() async throws {
-        guard !privateDisplayBlocked else { return }
-        let page = try await transport.messages(conversationID: conversationID, cursor: nil, limit: pageSize)
-        guard !privateDisplayBlocked else { return }
-        merge(page.items)
-        nextCursor = page.nextCursor
-    }
-
-    private func merge(_ incoming: [ChatMessage]) {
-        var indexed = Dictionary(uniqueKeysWithValues: messages.map { ($0.id, $0) })
-        for message in incoming { indexed[message.id] = message }
-        messages = indexed.values.sorted { $0.sequence == $1.sequence ? $0.id < $1.id : $0.sequence < $1.sequence }
-    }
-
     func resume() async {
-        guard !privateDisplayBlocked else { return }
+        guard !privateDisplayBlocked, !isSubmitting else { return }
         do {
             marker = try recovery.load(scope: scope, conversationID: conversationID)
-            try await refreshMessages()
             if marker != nil { await poll() }
-        } catch AppFailure.unauthorized { authorizationFailed() }
-        catch {
-            guard !privateDisplayBlocked else { return }
-            unresolved = true // A corrupt/unreadable marker must never be overwritten by a new send.
-            errorMessage = "Preview history or recovery metadata is unavailable. Try reconnecting."
-        }
+        } catch { markUnknown() }
     }
 
     func send(_ text: String) async {
@@ -108,11 +91,16 @@ final class ChatState: PrivateDisplayClearing {
             let intent = RequestMarker(requestID: UUID(), conversationID: conversationID, scope: scope)
             try recovery.save(intent) // Must succeed before any dispatch.
             marker = intent
+            if displaysMessages { messages.append(ChatMessage(id: intent.requestID.uuidString + ":user", conversationID: conversationID,
+                                        role: .user, content: text)) }
+            hasSubmittedMessage = true
             let accepted = try await transport.submit(conversationID: conversationID, requestID: intent.requestID, content: text)
-            try await apply(accepted)
+            try apply(accepted)
         } catch AppFailure.unauthorized { authorizationFailed() }
-        catch let failure as AppFailure where [.invalidInput, .archived, .busy].contains(failure) {
+        catch let failure as AppFailure where [.invalidInput, .busy].contains(failure) {
+            guard !privateDisplayBlocked else { return }
             do {
+                if let id = marker?.requestID { messages.removeAll { $0.id == id.uuidString + ":user" } }
                 try recovery.remove(scope: scope, conversationID: conversationID)
                 marker = nil
                 errorMessage = "The preview rejected this request before acceptance."
@@ -125,41 +113,71 @@ final class ChatState: PrivateDisplayClearing {
 
     func poll() async {
         guard !privateDisplayBlocked, !isSubmitting else { return }
+        var observedIntent: RequestMarker?
         do {
             guard let intent = try marker ?? recovery.load(scope: scope, conversationID: conversationID) else { return }
             marker = intent
-            guard let known = try await transport.lookup(conversationID: conversationID, requestID: intent.requestID) else {
+            observedIntent = intent
+            let known = try await transport.lookup(conversationID: conversationID, requestID: intent.requestID)
+            guard !privateDisplayBlocked, marker?.requestID == intent.requestID else { return }
+            guard let known else {
                 markUnknown()
                 return
             }
-            try await apply(known)
+            try apply(known)
         } catch AppFailure.unauthorized { authorizationFailed() }
-        catch { markUnknown() }
+        catch {
+            guard marker?.requestID == observedIntent?.requestID else { return }
+            markUnknown()
+        }
     }
 
-    private func apply(_ known: Execution) async throws {
+    private func apply(_ known: Execution) throws {
         guard !privateDisplayBlocked else { return }
         guard known.conversationID == conversationID, known.requestID == marker?.requestID else { throw AppFailure.unavailable }
-        execution = known
+        var displayed = known
+        if !displaysMessages { displayed.response = .unavailable }
+        execution = displayed
         unresolved = false
-        try await refreshMessages()
-        guard !privateDisplayBlocked else { return }
         switch known.state {
         case .completed, .failed:
-            try recovery.remove(scope: scope, conversationID: conversationID)
-            marker = nil
-            errorMessage = known.state == .failed ? "The preview turn failed. No reply was fabricated." : nil
+            var cleanupFailed = false
+            do {
+                try recovery.remove(scope: scope, conversationID: conversationID)
+                marker = nil
+            } catch { cleanupFailed = true }
+            if known.state == .failed {
+                errorMessage = "The preview turn failed. No reply was fabricated."
+            } else if displaysMessages, case let .complete(parts) = known.response,
+                      parts.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                for (index, text) in parts.enumerated() {
+                    let id = known.requestID.uuidString + ":assistant:\(index)"
+                    if !messages.contains(where: { $0.id == id }) {
+                        messages.append(ChatMessage(id: id, conversationID: conversationID, role: .assistant, content: text))
+                    }
+                }
+                errorMessage = nil
+            } else {
+                errorMessage = "Request finished. The original response is unavailable."
+            }
+            if cleanupFailed { errorMessage = "Please wait before sending another message." }
         case .uncertain:
             unresolved = true
-            errorMessage = "The outcome is uncertain. Owner review is required; do not resend."
+            errorMessage = "I couldn't confirm your request. If you asked me to make a change, please verify it before trying again."
         case .pending, .running:
             errorMessage = nil
         }
+        if [.completed, .failed, .uncertain].contains(known.state) { onOutcome(known) }
     }
 
     private func markUnknown() {
         guard !privateDisplayBlocked else { return }
+        if let execution, [.completed, .failed].contains(execution.state) {
+            errorMessage = "Please wait before sending another message."
+            return
+        }
         unresolved = true
-        errorMessage = "The request outcome is unresolved. Reconnect to check; do not resend."
+        errorMessage = "I couldn't confirm your request. If you asked me to make a change, please verify it before trying again."
+        if let marker { onOutcome(Execution(requestID: marker.requestID, conversationID: conversationID, state: .uncertain)) }
     }
 }

@@ -287,6 +287,7 @@
 		00000000000000000000001C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = GK9SG927KQ;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -304,6 +305,7 @@
 		00000000000000000000001D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = GK9SG927KQ;
 				GENERATE_INFOPLIST_FILE = YES;
